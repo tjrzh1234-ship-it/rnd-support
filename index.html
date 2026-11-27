@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>지원사업 작성 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 서류 잘 챙겨주는 꼼꼼한 실무자 — 차분하고 분명하게
+   IDEA: 접수 창구의 신청 서류철. 단계마다 한 장씩 넘기고, 다 되면 접수 도장
+   PICTURE: 진행 단계 띠와 지금 쓰는 서류 한 장이 화면 중심
+   COLOUR+TYPE: 흰 종이, 먹색 글자, 인주색(도장 빨강) 한 가지 강조 / Noto Sans KR + 숫자 Space Grotesk
+   LAYOUT: 얇은 머리띠, 가로 단계 띠, 980px 한 단 서류 */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#111214);--panel:light-dark(#fff,#1a1b1f);--ink:light-dark(#17181c,#ececef);--mut:light-dark(#5d6069,#a3a6b0);--line:light-dark(#e0e0dc,#2c2e34);--seal:light-dark(#c4282b,#ff6b66);--zone:light-dark(#fbf0ef,#2a1a1a);--ok:light-dark(#1d7a4b,#5fd39a);--okz:light-dark(#e8f5ee,#16291f);--chk:light-dark(#9a6200,#f0b04a);--chkz:light-dark(#fdf4e3,#2b2312)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header.top{display:flex;align-items:center;gap:14px;padding:12px max(3vw,16px);background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.seal{width:38px;height:38px;border:3px solid var(--seal);border-radius:50%;display:grid;place-items:center;color:var(--seal);font-weight:700;font-size:15px;transform:rotate(-12deg);flex:none}
+header h1{margin:0;font-size:20px;line-height:1.2}
+header .sp{flex:1}
+header select{width:auto;max-width:260px}
+nav.steps{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+nav.steps ol{display:flex;gap:4px;list-style:none;margin:0 auto;padding:8px max(3vw,12px);max-width:1040px}
+nav.steps button{display:flex;align-items:center;gap:8px;border:0;background:none;white-space:nowrap;padding:0 12px;font-weight:500;color:var(--mut)}
+nav.steps button .n{width:26px;height:26px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;font-size:13px}
+nav.steps button.on{color:var(--ink);background:var(--panel);box-shadow:0 1px 3px #0002}
+nav.steps button.on .n{background:var(--seal);border-color:var(--seal);color:#fff}
+nav.steps button.done .n{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+main{max-width:1040px;margin:0 auto;padding:20px max(3vw,12px) 80px}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);margin-bottom:16px}
+.sheet h2{margin:0 0 4px;font-size:clamp(22px,3vw,30px);line-height:1.2;text-wrap:balance}
+.lead{color:var(--mut);margin:0 0 20px}
+h3{font-size:17px;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+.full{grid-column:1/-1}
+label.f{display:grid;gap:5px;font-size:14px;color:var(--mut);font-weight:500}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px;width:100%;min-height:44px}
+textarea{resize:vertical;line-height:1.65}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+.checks{display:flex;flex-wrap:wrap;gap:8px}
+.checks label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:44px;font-size:15px;cursor:pointer}
+.checks input{width:18px;height:18px;min-height:0;margin:0}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--seal);border-color:transparent;color:#fff;font-weight:700}
+.primary:hover{border-color:transparent;filter:brightness(1.05)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.small{font-size:13px;color:var(--mut);margin:8px 0 0}
+.status{font-size:14px;color:var(--mut);margin:10px 0 0}
+.busy{display:inline-block;width:12px;height:12px;border:2px solid var(--seal);border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.busy{animation:none}}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;cursor:pointer;background:var(--zone);display:block}
+.drop:hover,.drop.over{border-color:var(--seal)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop b{display:block;font-size:17px}
+.files{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.files span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+.ann{border-left:4px solid var(--seal);padding:4px 0 4px 16px;margin:6px 0 12px}
+.ann h3{margin:0 0 4px;font-size:20px}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.kv div{background:var(--bg);border-radius:10px;padding:10px 14px}
+.kv dt{font-size:13px;color:var(--mut)}.kv dd{margin:2px 0 0;font-weight:700}
+.dday{display:inline-block;background:var(--seal);color:#fff;border-radius:8px;padding:2px 10px;font-weight:700;margin-left:8px;font-size:15px}
+ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.el{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.chip{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip.ok{background:var(--okz);color:var(--ok)}.chip.no{background:var(--zone);color:var(--seal)}.chip.check{background:var(--chkz);color:var(--chk)}
+.el p{margin:0;font-size:14px;color:var(--mut);grid-column:2}
+.verdict{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:14px 16px;border-radius:12px;background:var(--bg);margin-bottom:14px}
+.verdict .big{font:600 32px/1 "Space Grotesk","Noto Sans KR",sans-serif}
+.sec{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.sec header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.sec h4{margin:0;font-size:17px}
+.sec .guide{font-size:14px;color:var(--mut);margin:0 0 10px}
+.sec textarea{min-height:200px}
+.sec .meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:6px}
+.blank{color:var(--seal);font-weight:700}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--mut)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.seg button{border:0;border-radius:0}.seg button.on{background:var(--ink);color:var(--panel)}
+.score{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:6px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.score .bar{height:10px;background:var(--bg);border-radius:5px;overflow:hidden}.score .bar i{display:block;height:100%;background:var(--seal)}
+.score p{grid-column:1/-1;margin:0;font-size:14px}
+.score .pts{text-align:right;font-weight:700}
+.docs label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.docs input{width:20px;height:20px;min-height:0;margin-top:3px;flex:none}
+.docs small{display:block;color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:24px 8px}
+.keybox{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+details.set summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 18px;border-radius:10px;font-size:15px;z-index:20}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}header h1{font-size:17px}.score{grid-template-columns:minmax(0,1fr) 80px}}
+</style></head><body>
+<header class="top">
+  <div class="seal" aria-hidden="true">접수</div>
+  <h1 id="appName">지원사업 작성 도우미</h1>
+  <span class="sp"></span>
+  <label class="small" style="margin:0" for="projSel">신청 건</label>
+  <select id="projSel" aria-label="신청 건 고르기"></select>
+  <button id="newProj">새 신청 시작</button>
+</header>
+<nav class="steps" aria-label="단계"><ol id="steps"></ol></nav>
+<main>
+<!-- 1 내 정보 -->
+<section class="sheet" data-step="0">
+  <h2>내 정보</h2>
+  <p class="lead">한 번 적어두면 모든 공고에 다시 써요. 이 브라우저에만 저장되고, AI 분석할 때만 함께 보내져요.</p>
+  <div class="grid">
+    <label class="f">구분<select id="p_type"><option value="">고르세요</option><option>예비창업자 (사업자 없음)</option><option>개인사업자</option><option>법인사업자</option></select></label>
+    <label class="f">회사·상호 이름<input id="p_name" placeholder="예비창업자는 비워도 돼요"></label>
+    <label class="f">업종<input id="p_ind" placeholder="예: 한식 음식점, 온라인 쇼핑몰, 소프트웨어 개발"></label>
+    <label class="f">개업·설립일<input id="p_since" type="date"></label>
+    <label class="f">대표자 출생연도<input id="p_birth" type="number" inputmode="numeric" placeholder="예: 1988"></label>
+    <label class="f">사업장 지역<select id="p_region"><option value="">고르세요</option></select></label>
+    <label class="f">상시 근로자 수 (대표 제외)<input id="p_emp" type="number" inputmode="numeric" min="0" placeholder="0"></label>
+    <label class="f">최근 1년 매출 (만 원)<input id="p_rev" type="number" inputmode="numeric" min="0" placeholder="예: 12000"></label>
+    <label class="f full">사업 아이템 이름<input id="p_item" placeholder="예: 동네 상권 공실 정보 앱 / 수제 반찬 정기배송"></label>
+    <label class="f full">아이템 설명 (무엇을, 누구에게, 왜)<textarea id="p_desc" rows="4" placeholder="짧아도 괜찮아요. 고객이 겪는 불편, 내 해결 방법, 돈 버는 방법을 적어주세요."></textarea></label>
+    <label class="f full">지금까지 한 일·실적·보유 역량<textarea id="p_track" rows="3" placeholder="경력, 매출·고객 수, 시제품, 특허, 수상, 협약 등 사실만 적어주세요."></textarea></label>
+    <div class="full"><span class="small" style="display:block;margin:0 0 6px">해당되면 고르세요 (가점·자격에 쓰여요)</span>
+      <div class="checks" id="p_flags"></div></div>
+  </div>
+  <div class="row"><button id="fillSample">예시 정보로 채워보기</button><button class="primary" data-go="1">다음: 공고문 올리기</button></div>
+  <p class="small" id="ageNote"></p>
+</section>
+
+<!-- 2 공고문 -->
+<section class="sheet" data-step="1" hidden>
+  <h2>공고문 분석</h2>
+  <p class="lead">공고문을 올리면 지원자격, 지원금액, 일정, 제출서류, 평가항목, 사업계획서 목차를 뽑아줘요.</p>
+  <label class="drop" id="drop"><input type="file" id="annFile" accept="application/pdf,.pdf,image/*" multiple><b>공고문 PDF나 사진을 여기에 끌어다 놓기</b><span class="small">한글(HWP) 파일은 한글에서 "PDF로 저장"한 뒤 올려주세요</span></label>
+  <div class="files" id="annFiles"></div>
+  <details class="set" style="margin-top:12px"><summary>파일 대신 공고 내용을 붙여넣기</summary><textarea id="annPaste" rows="6" placeholder="공고 페이지 내용을 복사해서 붙여넣어도 돼요"></textarea></details>
+  <div class="row"><button class="primary" id="analyze">공고문 분석하기</button></div>
+  <p class="status" id="anStatus" aria-live="polite"></p>
+  <div class="keybox" id="keyBox" hidden>
+    <div class="grid">
+      <label class="f">Claude API 키<input id="apiKey" type="password" placeholder="sk-ant-로 시작하는 키" autocomplete="off" spellcheck="false"></label>
+      <label class="f">모델<select id="apiModel"><option value="claude-sonnet-5-5">Sonnet 5.5 · 기본</option><option value="claude-opus-5-5">Opus 5.5 · 더 꼼꼼 (약 2배 비용)</option></select></label>
+    </div>
+    <div class="checks" style="margin-top:8px"><label><input type="checkbox" id="keySave"> 이 브라우저에 키 기억하기</label></div>
+    <p class="small">키는 이 브라우저에서 Anthropic API로만 바로 보내져요. 키는 <a href="https://platform.claude.com/settings/keys" style="color:var(--seal)">platform.claude.com</a>에서 만들 수 있어요.</p>
+  </div>
+  <p class="small" id="aiOff" hidden></p>
+  <div id="annView"></div>
+</section>
+
+<!-- 3 자격 진단 -->
+<section class="sheet" data-step="2" hidden>
+  <h2>자격 진단</h2>
+  <p class="lead">내 정보와 공고의 지원자격을 하나씩 맞춰봤어요. "확인 필요"는 서류로 직접 확인해야 하는 항목이에요.</p>
+  <div id="eligView"><p class="empty">먼저 공고문을 분석해 주세요.</p></div>
+  <div class="row"><button id="recheck">내 정보를 고쳤으면 다시 진단</button></div>
+  <p class="status" id="elStatus" aria-live="polite"></p>
+</section>
+
+<!-- 4 사업계획서 -->
+<section class="sheet" data-step="3" hidden>
+  <h2>사업계획서 초안</h2>
+  <p class="lead">공고의 목차와 평가항목에 맞춰 써요. 모르는 숫자는 <span class="blank">[빈칸]</span>으로 남기니 꼭 채워주세요. AI가 지어낸 실적이 없게 하려는 거예요.</p>
+  <div class="row" style="margin-top:0"><span class="small" style="margin:0">문체</span><div class="seg" id="styleSeg"><button data-s="개조식" class="on">개조식 (□ ○ -)</button><button data-s="서술형">서술형</button></div>
+    <button class="primary" id="writeAll">빈 목차 모두 쓰기</button></div>
+  <p class="status" id="wrStatus" aria-live="polite"></p>
+  <div id="secView"><p class="empty">먼저 공고문을 분석해 주세요.</p></div>
+</section>
+
+<!-- 5 모의 심사 -->
+<section class="sheet" data-step="4" hidden>
+  <h2>모의 심사</h2>
+  <p class="lead">공고의 평가항목과 배점 기준으로 초안을 채점하고, 점수를 올릴 방법을 알려줘요. 실제 심사 결과와는 다를 수 있어요.</p>
+  <div class="row" style="margin-top:0"><button class="primary" id="review">지금 초안으로 심사받기</button></div>
+  <p class="status" id="rvStatus" aria-live="polite"></p>
+  <div id="rvView"></div>
+</section>
+
+<!-- 6 제출 준비 -->
+<section class="sheet" data-step="5" hidden>
+  <h2>제출 준비</h2>
+  <div id="ddayView"></div>
+  <h3>제출서류 체크리스트</h3>
+  <div class="docs" id="docsView"><p class="empty">먼저 공고문을 분석해 주세요.</p></div>
+  <h3>내려받기</h3>
+  <div class="row" style="margin-top:0"><button class="primary" id="expDocx">Word(.docx)로 저장</button><button id="copyAll">초안 전체 복사</button></div>
+  <p class="small" id="expMsg">사업계획서 초안, 자격 진단, 제출서류 목록이 담겨요. 공고의 한글 양식에는 목차별로 복사해 붙여넣는 게 가장 깔끔해요.</p>
+  <h3>이 신청 건</h3>
+  <div class="row" style="margin-top:0"><button id="delProj">이 신청 건 지우기</button></div>
+</section>
+</main>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ===== 설정: 다른 사이트로 옮길 때 여기만 바꾸면 됩니다 =====
+   name: 제목 / aiProxy: 중계 서버 주소(비우면 Claude 안에서는 Claude AI, 밖에서는 API 키 입력) */
+window.GRANT_CONFIG=Object.assign({name:'지원사업 작성 도우미',aiProxy:''},window.GRANT_CONFIG||{});
+</script>
+<script>
+{
+const CFG=window.GRANT_CONFIG;document.title=CFG.name;document.getElementById('appName').textContent=CFG.name;
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2400)};
+const STEPS=['내 정보','공고문','자격 진단','사업계획서','모의 심사','제출 준비'];
+const REGIONS=['서울','부산','대구','인천','광주','대전','울산','세종','경기','강원','충북','충남','전북','전남','경북','경남','제주'];
+const FLAGS=['여성 대표','장애인 대표','재창업','벤처·이노비즈·메인비즈 인증','특허·실용신안 보유','수출 실적','사회적기업·협동조합','공동 대표·팀 창업'];
+const PF=['type','name','ind','since','birth','region','emp','rev','item','desc','track'];
+
+/* ---------- 상태 ---------- */
+let profile={};try{profile=JSON.parse(LS.get('gs_profile')||'{}')}catch(e){}
+let projects=[];try{projects=JSON.parse(LS.get('gs_projects')||'[]')}catch(e){}
+const newProject=()=>({id:'p'+Date.now(),created:new Date().toISOString(),ann:null,an:null,secs:[],review:null,docs:{},style:'개조식'});
+if(!projects.length)projects.push(newProject());
+let cur=projects.find(p=>p.id===LS.get('gs_cur'))||projects[0];
+let annFiles=[],step=0;
+const save=()=>{LS.set('gs_profile',JSON.stringify(profile));LS.set('gs_projects',JSON.stringify(projects));LS.set('gs_cur',cur.id)};
+
+/* ---------- 단계 ---------- */
+$('#steps').innerHTML=STEPS.map((s,i)=>`<li><button data-i="${i}"><span class="n num">${i+1}</span>${s}</button></li>`).join('');
+function go(i){step=i;$$('.sheet').forEach(s=>s.hidden=+s.dataset.step!==i);$$('#steps button').forEach(b=>{const k=+b.dataset.i;b.classList.toggle('on',k===i);b.classList.toggle('done',k!==i&&doneStep(k));b.setAttribute('aria-current',k===i?'step':'false')});window.scrollTo({top:0});LS.set('gs_step',String(i))}
+function doneStep(k){return k===0?!!(profile.type&&profile.item):k===1?!!cur.an:k===2?!!(cur.an&&cur.an.eligibility):k===3?cur.secs.some(s=>s.text&&s.text.trim()):k===4?!!cur.review:false}
+$$('#steps button').forEach(b=>b.onclick=()=>go(+b.dataset.i));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)go(+g.dataset.go)});
+
+/* ---------- 신청 건 ---------- */
+function projName(p){return p.an&&p.an.title?p.an.title.slice(0,28):'새 신청 ('+new Date(p.created).toLocaleDateString('ko-KR')+')'}
+function renderProj(){const s=$('#projSel');s.innerHTML='';for(const p of projects){const o=document.createElement('option');o.value=p.id;o.textContent=projName(p);s.appendChild(o)}s.value=cur.id}
+$('#projSel').onchange=()=>{cur=projects.find(p=>p.id===$('#projSel').value)||projects[0];annFiles=[];save();renderAll();go(cur.an?2:1)};
+$('#newProj').onclick=()=>{cur=newProject();projects.unshift(cur);annFiles=[];save();renderAll();go(1)};
+$('#delProj').onclick=()=>{if($('#delProj').dataset.arm!=='1'){$('#delProj').dataset.arm='1';$('#delProj').textContent='한 번 더 누르면 지워져요';setTimeout(()=>{$('#delProj').dataset.arm='';$('#delProj').textContent='이 신청 건 지우기'},3000);return}
+ projects=projects.filter(p=>p!==cur);if(!projects.length)projects.push(newProject());cur=projects[0];save();renderAll();go(1);toast('지웠어요')};
+
+/* ---------- 내 정보 ---------- */
+$('#p_region').innerHTML+=REGIONS.map(r=>`<option>${r}</option>`).join('');
+$('#p_flags').innerHTML=FLAGS.map((f,i)=>`<label><input type="checkbox" data-f="${i}"> ${f}</label>`).join('');
+function fillProfile(){for(const k of PF)$('#p_'+k).value=profile[k]??'';$$('#p_flags input').forEach(c=>c.checked=(profile.flags||[]).includes(FLAGS[+c.dataset.f]));ageNote()}
+function readProfile(){for(const k of PF)profile[k]=$('#p_'+k).value.trim();profile.flags=$$('#p_flags input').filter(c=>c.checked).map(c=>FLAGS[+c.dataset.f]);save();ageNote()}
+function ageNote(){const y=+profile.birth,now=new Date();let t='';if(y>1900){const age=now.getFullYear()-y;t+=`대표자 나이 약 만 ${age-1}~${age}세${age-1<=39?' · 청년(만 39세 이하) 해당 가능':''}. `}
+ if(profile.since){const m=Math.floor((now-new Date(profile.since))/2629800000);t+=`업력 약 ${Math.floor(m/12)}년 ${m%12}개월${m<84?' · 창업 7년 이내':''}.`}$('#ageNote').textContent=t}
+$$('#p_flags input').forEach(c=>c.onchange=readProfile);for(const k of PF)$('#p_'+k).addEventListener('input',readProfile);
+$('#fillSample').onclick=()=>{profile={type:'개인사업자',name:'동네반찬',ind:'반찬 제조·온라인 판매',since:'2024-03-04',birth:'1990',region:'대구',emp:'2',rev:'14000',item:'1인 가구용 저염 반찬 정기배송',desc:'혼자 사는 직장인이 건강하게 먹고 싶어도 반찬을 매번 만들기 어렵다. 영양사와 함께 만든 저염 반찬 4종을 주 2회 새벽 배송한다. 월 구독료로 수익을 낸다.',track:'개업 후 누적 정기구독 고객 [고객 수]명. 동네 반찬가게 운영 경력 6년. 지역 로컬푸드 직매장 입점.',flags:['여성 대표']};fillProfile();save();toast('예시 정보를 채웠어요. 내 정보로 바꿔주세요')};
+const profileText=()=>{const p=profile;return[`구분: ${p.type||'미입력'}`,`상호: ${p.name||'-'}`,`업종: ${p.ind||'-'}`,`개업·설립일: ${p.since||'-'}`,`대표자 출생연도: ${p.birth||'-'}`,`지역: ${p.region||'-'}`,`상시근로자: ${p.emp||'-'}명`,`최근 1년 매출: ${p.rev?p.rev+'만 원':'-'}`,`해당 사항: ${(p.flags||[]).join(', ')||'없음'}`,`아이템: ${p.item||'-'}`,`설명: ${p.desc||'-'}`,`실적·역량: ${p.track||'-'}`,`오늘 날짜: ${new Date().toISOString().slice(0,10)}`].join('\n')};
+
+/* ---------- AI ---------- */
+let sample=null,keyMode=false;
+function useKeyMode(){keyMode=true;$('#keyBox').hidden=!!CFG.aiProxy;const k=LS.get('sps_key');if(k){$('#apiKey').value=k;$('#keySave').checked=true}const m=LS.get('gs_model');if(m)$('#apiModel').value=m}
+$('#keySave').onchange=()=>LS.set('sps_key',$('#keySave').checked?($('#apiKey').value.trim()||null):null);
+$('#apiKey').oninput=()=>{if($('#keySave').checked)LS.set('sps_key',$('#apiKey').value.trim()||null)};
+$('#apiModel').onchange=()=>LS.set('gs_model',$('#apiModel').value);
+if(CFG.aiProxy)useKeyMode();else if(window.claude&&claude.use){claude.use('sample').then(async s=>{if(!s)return useKeyMode();let ok=false;try{ok=!!(await s.limits()).images}catch(e){}if(!ok)return useKeyMode();sample=s}).catch(useKeyMode)}else useKeyMode();
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+function prog(el){const t0=Date.now();let chars=0;const tick=()=>{const s=Math.round((Date.now()-t0)/1000);el.innerHTML='<span class="busy"></span>';el.append(chars?`AI가 쓰는 중 · ${s}초 · ${chars.toLocaleString()}자`:`AI가 읽는 중 · ${s}초`)};tick();const iv=setInterval(tick,1000);return{set:n=>{chars=n},stop:()=>clearInterval(iv)}}
+async function askAI(prompt,imgs=[],opt={}){const p=opt.prog||{set(){}};
+ if(sample&&!keyMode){const r=await sample(prompt,{images:imgs.length?imgs:undefined,modelTier:'complex',onText:({text})=>{if(text&&!/^Thinking/.test(text))p.set(text.length)}});return r.text||''}
+ const key=$('#apiKey').value.trim();if(!key&&!CFG.aiProxy)throw{code:'nokey'};
+ const content=[];for(const b of imgs)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(b)}});content.push({type:'text',text:prompt});
+ const call=async stream=>{const ac=new AbortController(),to=setTimeout(()=>ac.abort(),300000);let res;
+  try{res=await fetch(CFG.aiProxy||'https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:CFG.aiProxy?{'content-type':'application/json'}:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('#apiModel').value,max_tokens:opt.max||16000,stream,messages:[{role:'user',content}]})})}catch(e){clearTimeout(to);throw{code:ac.signal.aborted?'timeout':'network'}}
+  if(!res.ok){clearTimeout(to);let j=null;try{j=await res.json()}catch(e){}throw{code:res.status===401||res.status===403?'badkey':res.status===429||res.status===529?'rate':'api',message:j&&j.error&&j.error.message}}
+  if(!stream||!/event-stream/.test(res.headers.get('content-type')||'')){clearTimeout(to);const j=await res.json();return(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',out='';
+  try{for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let k;while((k=buf.indexOf('\n'))>=0){const line=buf.slice(0,k).trim();buf=buf.slice(k+1);if(!line.startsWith('data:'))continue;let ev;try{ev=JSON.parse(line.slice(5))}catch(e){continue}
+   if(ev.type==='content_block_delta'&&ev.delta&&typeof ev.delta.text==='string'&&ev.delta.type!=='thinking_delta'){out+=ev.delta.text;p.set(out.length)}else if(ev.type==='error')throw{code:'api',message:ev.error&&ev.error.message}}}}
+  catch(e){if(e&&e.code)throw e;throw{code:ac.signal.aborted?'timeout':'network'}}finally{clearTimeout(to)}return out};
+ let out=await call(true);if(!out.trim())out=await call(false);if(!out.trim())throw{code:'empty'};return out}
+function aiErr(e){return e&&e.code==='nokey'?'먼저 Claude API 키를 넣어 주세요 (2단계 아래쪽).':e&&e.code==='badkey'?'API 키가 올바르지 않아요. 다시 확인해 주세요.':e&&e.code==='network'?'AI에 연결하지 못했어요. 인터넷이나 회사 방화벽을 확인해 주세요.':e&&e.code==='timeout'?'5분이 지나도 답이 없어 멈췄어요. 다시 시도해 주세요.':e&&e.code==='rate'?'요청이 많아요. 잠시 뒤 다시 눌러 주세요.':e&&e.code==='parse'?'AI 답의 형식이 깨졌어요. 한 번 더 눌러 주세요.':e&&e.code==='empty'?'AI가 빈 답을 보냈어요. 한 번 더 눌러 주세요.':e&&e.code==='not_granted'?'AI 사용이 허용되지 않았어요.':'AI 요청이 실패했어요'+(e&&e.message?': '+String(e.message).slice(0,140):'.')}
+function parseAI(t){let s=String(t||'').replace(/```(?:json)?/gi,'');const a=s.indexOf('{');if(a<0)throw{code:'parse'};s=s.slice(a);
+ const scan=src=>{let o='',st=[],q=false,es=false;for(let i=0;i<src.length;i++){const c=src[i];if(q){o+=c;if(es)es=false;else if(c==='\\')es=true;else if(c==='"')q=false;continue}
+   if(c==='/'&&src[i+1]==='/'){while(i<src.length&&src[i]!=='\n')i++;continue}if(c==='"'){q=true;o+=c;continue}if(c==='{'||c==='['){st.push(c);o+=c;continue}
+   if(c==='}'||c===']'){o=o.replace(/[\s,]+$/,'');st.pop();o+=c;if(!st.length)return{o,done:1};continue}o+=c}return{o,st,q}};
+ const r=scan(s);try{return JSON.parse(r.o)}catch(e){}
+ let body=r.o;for(let n=0;n<80&&body.length>1;n++){const x=scan(body);let o=x.o;if(x.q)o+='"';o=o.replace(/[\s,:]+$/,'');if(/[{,]\s*"[^"]*"$/.test(o))o=o.replace(/,?\s*"[^"]*"$/,'');const cl=(x.st||[]).slice().reverse().map(c=>c==='{'?'}':']').join('');try{return JSON.parse(o+cl)}catch(e){}const k=body.lastIndexOf(',');if(k<0)break;body=body.slice(0,k)}
+ throw{code:'parse'}}
+
+/* ---------- 공고문 파일 ---------- */
+let pdfLib=null;const loadJS=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+async function getPdf(){if(pdfLib)return pdfLib;const b='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await loadJS(b+'pdf.min.js');await loadJS(b+'pdf.worker.min.js');pdfLib=window.pdfjsLib;pdfLib.GlobalWorkerOptions.workerSrc=b+'pdf.worker.min.js';return pdfLib}
+async function shrink(f,max=1500){const b=await createImageBitmap(f),k=Math.min(1,max/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.85))}
+async function readPdf(f){const lib=await getPdf(),doc=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let text='';const N=Math.min(doc.numPages,50);
+ for(let i=1;i<=N;i++){const pg=await doc.getPage(i),tc=await pg.getTextContent();text+=`\n[${i}쪽]\n`+tc.items.map(t=>t.str+(t.hasEOL?'\n':'')).join('')}
+ const imgs=[];if(text.replace(/\s|\[\d+쪽\]/g,'').length<N*80){for(let i=1;i<=Math.min(doc.numPages,8);i++){const pg=await doc.getPage(i),v0=pg.getViewport({scale:1}),v=pg.getViewport({scale:Math.min(2.5,1600/Math.max(v0.width,v0.height))}),c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:v}).promise;imgs.push(await new Promise(r=>c.toBlob(r,'image/jpeg',.85)))}text=''}
+ return{text,imgs,pages:doc.numPages}}
+function showFiles(){$('#annFiles').innerHTML=annFiles.map(f=>`<span>${esc(f.name)}</span>`).join('')}
+const addAnn=fs=>{annFiles=annFiles.concat([...fs].filter(f=>/pdf$/i.test(f.name)||f.type==='application/pdf'||f.type.startsWith('image/'))).slice(0,6);showFiles()};
+$('#annFile').onchange=()=>{const fs=[...$('#annFile').files];$('#annFile').value='';addAnn(fs)};
+const dp=$('#drop');dp.addEventListener('dragover',e=>{e.preventDefault();dp.classList.add('over')});dp.addEventListener('dragleave',()=>dp.classList.remove('over'));dp.addEventListener('drop',e=>{e.preventDefault();dp.classList.remove('over');addAnn(e.dataTransfer.files)});
+
+/* ---------- 1차 분석 ---------- */
+const AN_SCHEMA=`{"title":"공고명","org":"주관·운영기관","summary":"무엇을 지원하는 사업인지 2~3문장","support":"지원 내용과 금액(예: 최대 5천만 원, 자부담 30%)","apply_period":"접수기간 원문","deadline":"YYYY-MM-DD 또는 null","target":"지원대상 한 줄",
+"eligibility":[{"item":"자격 요건 한 줄","detail":"공고 원문 근거","status":"ok|no|check","reason":"내 정보 기준 판단 이유"}],
+"exclusions":[{"item":"지원 제외 대상","status":"ok|no|check","reason":"해당 여부 판단"}],
+"bonus":[{"item":"가점 항목","points":숫자|null,"status":"ok|no|check"}],
+"documents":[{"name":"제출서류","required":true,"note":"발급처·주의사항"}],
+"evaluation":[{"item":"평가항목","points":배점숫자|null,"focus":"심사에서 보는 것"}],
+"outline":[{"title":"사업계획서 목차 제목","guide":"이 목차에 쓸 내용","limit":"분량 안내 또는 null","eval":"연결되는 평가항목"}],
+"outline_inferred":true|false,"tips":["이 공고에서 특히 챙길 점"]}`;
+$('#analyze').onclick=async()=>{const st=$('#anStatus'),btn=$('#analyze');const paste=$('#annPaste').value.trim();
+ if(!annFiles.length&&!paste){st.textContent='공고문 파일을 올리거나 내용을 붙여넣어 주세요.';return}
+ if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.';return}
+ btn.disabled=true;st.innerHTML='<span class="busy"></span>공고문을 읽는 중이에요…';let pr=null;
+ try{let text=paste?'[붙여넣은 내용]\n'+paste+'\n':'',imgs=[],names=[];
+  for(const f of annFiles){names.push(f.name);if(/pdf$/i.test(f.name)||f.type==='application/pdf'){const r=await readPdf(f);text+=`\n===== ${f.name} (${r.pages}쪽) =====\n`+r.text;for(const b of r.imgs)imgs.push(b)}else imgs.push(await shrink(f))}
+  text=text.slice(0,48000);imgs=imgs.slice(0,10);
+  pr=prog(st);
+  const prompt=`당신은 한국 정부·지자체 지원사업 신청을 돕는 실무 전문가입니다. 아래 공고문${imgs.length?'(첨부 이미지 포함)':''}을 읽고, 신청자 정보와 맞춰 JSON 하나만 출력하세요. 설명 문장, 코드펜스, 주석 없이 한 줄 JSON만.
+형식: ${AN_SCHEMA}
+규칙:
+- 공고에 적힌 사실만 쓰고, 없는 내용은 지어내지 마세요. 모르면 null이나 빈 배열.
+- status: ok=신청자 정보로 충족, no=명백히 불충족, check=정보가 부족하거나 서류로 확인해야 함. 애매하면 check.
+- 업력·나이는 오늘 날짜와 공고 기준일로 계산하세요.
+- outline: 공고나 첨부 양식에 사업계획서 목차가 있으면 그대로(최대 10개). 없으면 이 사업 유형에 흔한 목차(예: 문제인식-실현가능성-성장전략-팀구성)를 제안하고 outline_inferred=true.
+- documents는 공고의 제출서류를 빠짐없이.
+
+[신청자 정보]
+${profileText()}
+
+[공고문]
+${text||'(이미지로 첨부)'}`;
+  const txt=await askAI(prompt,imgs,{prog:pr});const an=parseAI(txt);pr.stop();
+  cur.an=an;cur.ann={names,len:text.length};cur.review=null;
+  const old=cur.secs;cur.secs=(Array.isArray(an.outline)?an.outline:[]).slice(0,12).map((o,i)=>({id:'s'+i,title:String(o.title||'목차 '+(i+1)),guide:String(o.guide||''),limit:o.limit?String(o.limit):'',eval:o.eval?String(o.eval):'',text:(old.find(s=>s.title===o.title)||{}).text||'',note:''}));
+  save();renderAll();st.textContent='분석했어요. 아래 내용을 확인하고 자격 진단으로 넘어가세요.'}
+ catch(e){if(pr)pr.stop();st.textContent=aiErr(e)}btn.disabled=false};
+
+/* ---------- 화면 그리기 ---------- */
+const CH={ok:['ok','충족'],no:['no','불충족'],check:['check','확인 필요']};
+const chip=s=>{const c=CH[s]||CH.check;return`<span class="chip ${c[0]}">${c[1]}</span>`};
+function dday(d){if(!d||!/^\d{4}-\d{2}-\d{2}$/.test(d))return null;const t=new Date(d+'T23:59:59'),n=Math.ceil((t-new Date())/86400000);return n}
+function renderAnn(){const a=cur.an,v=$('#annView');if(!a){v.innerHTML='';return}const n=dday(a.deadline);
+ v.innerHTML=`<div class="ann"><h3>${esc(a.title||'공고')}</h3><p class="small" style="margin:0">${esc(a.org||'')}</p></div>
+ <p>${esc(a.summary||'')}</p>
+ <dl class="kv"><div><dt>지원 내용</dt><dd>${esc(a.support||'-')}</dd></div><div><dt>접수 기간</dt><dd>${esc(a.apply_period||'-')}${n!=null?`<span class="dday num">${n>=0?'D-'+n:'마감'}</span>`:''}</dd></div><div><dt>지원 대상</dt><dd>${esc(a.target||'-')}</dd></div></dl>
+ ${Array.isArray(a.tips)&&a.tips.length?`<h3>이 공고에서 챙길 점</h3><ul>${a.tips.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+ <div class="row"><button class="primary" data-go="2">다음: 자격 진단 보기</button></div>`}
+function renderElig(){const a=cur.an,v=$('#eligView');if(!a){v.innerHTML='<p class="empty">먼저 공고문을 분석해 주세요.</p>';return}
+ const all=[...(a.eligibility||[]),...(a.exclusions||[])],no=all.filter(x=>x.status==='no').length,ck=all.filter(x=>x.status==='check').length,ok=all.filter(x=>x.status==='ok').length;
+ const verdict=no?['불충족 항목이 있어요','지원이 어려울 수 있어요. 불충족 이유를 확인해 주세요.']:ck?['확인이 필요해요','충족 가능성이 있어요. 확인 필요 항목을 서류로 확인하세요.']:['신청 가능해 보여요','모든 요건을 충족하는 것으로 보여요.'];
+ v.innerHTML=`<div class="verdict"><span class="big" style="color:var(${no?'--seal':ck?'--chk':'--ok'})">${verdict[0]}</span><span class="small" style="margin:0">${verdict[1]} · 충족 ${ok} · 확인 필요 ${ck} · 불충족 ${no}</span></div>
+ <h3>지원 자격</h3><ul class="plain">${(a.eligibility||[]).map(x=>`<li class="el">${chip(x.status)}<b>${esc(x.item)}</b><p>${esc(x.reason||'')}${x.detail?` <span class="tag">공고: ${esc(x.detail)}</span>`:''}</p></li>`).join('')||'<li class="empty">공고에서 자격 요건을 찾지 못했어요.</li>'}</ul>
+ ${(a.exclusions||[]).length?`<h3>지원 제외 대상 (해당되면 안 돼요)</h3><ul class="plain">${a.exclusions.map(x=>`<li class="el">${chip(x.status)}<b>${esc(x.item)}</b><p>${esc(x.reason||'')}</p></li>`).join('')}</ul>`:''}
+ ${(a.bonus||[]).length?`<h3>가점</h3><ul class="plain">${a.bonus.map(x=>`<li class="el">${chip(x.status)}<b>${esc(x.item)}${x.points!=null?` <span class="num">(+${esc(x.points)})</span>`:''}</b></li>`).join('')}</ul>`:''}
+ <div class="row"><button class="primary" data-go="3">다음: 사업계획서 쓰기</button></div>`}
+const blanks=t=>(String(t||'').match(/\[[^\]\n]{1,30}\]/g)||[]).length;
+function renderSecs(){const v=$('#secView');$$('#styleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===cur.style));
+ if(!cur.an){v.innerHTML='<p class="empty">먼저 공고문을 분석해 주세요.</p>';return}
+ v.innerHTML=(cur.an.outline_inferred?'<p class="small" style="margin:0 0 12px">공고에서 목차를 찾지 못해 이 사업 유형에 흔한 목차로 제안했어요. 공고 양식이 있으면 그 목차에 맞춰 옮겨 주세요.</p>':'')+
+ cur.secs.map((s,i)=>`<article class="sec" data-id="${s.id}"><header><span class="num tag">${i+1}</span><h4>${esc(s.title)}</h4>${s.eval?`<span class="tag">평가: ${esc(s.eval)}</span>`:''}${s.limit?`<span class="tag">${esc(s.limit)}</span>`:''}</header>
+ <p class="guide">${esc(s.guide)}</p>
+ <label class="f" style="margin-bottom:8px">꼭 넣고 싶은 내용 (선택)<input data-k="note" value="${esc(s.note)}" placeholder="예: 작년 매출 1.4억, 지역 대학과 협약 예정"></label>
+ <textarea data-k="text" aria-label="${esc(s.title)} 내용" placeholder="AI로 쓰기를 누르거나 직접 써도 돼요">${esc(s.text)}</textarea>
+ <div class="meta"><span class="num" data-meta>${metaTxt(s.text)}</span><span></span></div>
+ <div class="row" style="margin-top:8px"><button class="primary" data-act="write">${s.text?'다시 쓰기':'AI로 쓰기'}</button><button data-act="short">더 짧게</button><button data-act="detail">숫자·근거 보강</button><button data-act="plain">쉬운 말로</button><button data-act="copy">복사</button></div>
+ <p class="status" data-st aria-live="polite"></p></article>`).join('')+`<div class="row"><button class="primary" data-go="4">다음: 모의 심사</button></div>`}
+const metaTxt=t=>{const n=String(t||'').replace(/\s/g,'').length,b=blanks(t);return`공백 빼고 ${n.toLocaleString()}자`+(b?` · 채워야 할 빈칸 ${b}개`:'')};
+$('#secView').addEventListener('input',e=>{const a=e.target.closest('.sec');if(!a)return;const s=cur.secs.find(x=>x.id===a.dataset.id),k=e.target.dataset.k;if(!s||!k)return;s[k]=e.target.value;if(k==='text')a.querySelector('[data-meta]').textContent=metaTxt(s.text);save()});
+$('#secView').addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(!s)return;const act=b.dataset.act;
+ if(act==='copy'){try{await navigator.clipboard.writeText(s.text||'');toast('복사했어요')}catch(x){toast('복사가 안 돼요. 글을 직접 선택해 복사해 주세요')}return}
+ if(act!=='write'&&!s.text.trim()){a.querySelector('[data-st]').textContent='먼저 내용을 쓰거나 AI로 쓰기를 눌러 주세요.';return}
+ await writeSec(s,act,a)});
+$$('#styleSeg button').forEach(b=>b.onclick=()=>{cur.style=b.dataset.s;save();renderSecs()});
+function secPrompt(s,act){const a=cur.an,others=cur.secs.filter(x=>x!==s&&x.text.trim()).map(x=>`[${x.title}] ${x.text.slice(0,400)}`).join('\n');
+ const styleRule=cur.style==='개조식'?'정부 사업계획서 개조식으로: 큰 항목은 "□", 세부는 "○", 그 아래는 "-"로 시작하는 짧은 문장(명사형 종결, 예: "~함", "~예정").':'서술형 문단으로, 짧고 분명한 문장.';
+ const base=`당신은 한국 정부지원사업 사업계획서를 많이 써본 전문가입니다. 아래 정보로 사업계획서의 한 목차를 씁니다. 결과는 그 목차 본문만 출력하세요(제목·설명·코드펜스 없이).
+공통 규칙:
+- 신청자 정보에 없는 사실, 숫자, 실적, 기관명, 협약, 인증을 절대 지어내지 마세요. 필요하지만 모르는 값은 [매출액], [고객 수], [시장 규모 출처]처럼 대괄호 빈칸으로 남기세요.
+- 시장 규모·통계를 쓰려면 출처를 [출처 확인] 빈칸과 함께 쓰세요.
+- 이 목차와 연결된 평가항목에서 점수를 받도록, 심사위원이 보는 포인트를 직접 다루세요.
+- ${styleRule}
+- 분량: ${s.limit||'A4 반~1쪽 분량'}.
+- 신청자 구분(${profile.type||'미입력'})에 맞게 쓰세요. 예비창업자는 계획 중심, 기존 사업자는 실적과 확장 중심.`;
+ const ctx=`[공고] ${a.title||''} / ${a.summary||''} / 지원: ${a.support||''}
+[평가항목] ${(a.evaluation||[]).map(x=>`${x.item}${x.points!=null?`(${x.points}점)`:''}: ${x.focus||''}`).join(' | ')}
+[전체 목차] ${cur.secs.map(x=>x.title).join(' / ')}
+[이번 목차] ${s.title} — 쓸 내용: ${s.guide}${s.eval?` — 연결 평가: ${s.eval}`:''}
+[꼭 넣을 내용] ${s.note||'없음'}
+[이미 쓴 다른 목차 요약 — 내용 겹치지 않게, 숫자는 일관되게]
+${others||'없음'}
+[신청자 정보]
+${profileText()}`;
+ if(act==='write')return base+'\n\n'+ctx;
+ const how={short:'핵심만 남겨 분량을 30~40% 줄이세요. 빈칸 [ ]은 그대로 두세요.',detail:'주장마다 근거, 수치, 일정, 방법을 보강하세요. 모르는 수치는 지어내지 말고 [ ] 빈칸으로 추가하세요.',plain:'어려운 표현을 쉬운 말로 바꾸되 내용과 숫자, 빈칸 [ ]은 그대로 두세요.'}[act];
+ return base+'\n\n'+ctx+`\n\n[지금 원고]\n${s.text}\n\n위 원고를 고치세요: ${how} 고친 본문만 출력.`}
+async function writeSec(s,act,a){const st=a?a.querySelector('[data-st]'):$('#wrStatus');if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return false}
+ const btns=a?[...a.querySelectorAll('button')]:[];btns.forEach(b=>b.disabled=true);const pr=prog(st);
+ try{let t=await askAI(secPrompt(s,act),[],{prog:pr,max:6000});t=t.replace(/^```[a-z]*\n?|```$/g,'').trim();pr.stop();s.text=t;cur.review=null;save();
+  if(a){a.querySelector('textarea').value=t;a.querySelector('[data-meta]').textContent=metaTxt(t);a.querySelector('[data-act="write"]').textContent='다시 쓰기';st.textContent=blanks(t)?`다 썼어요. 빨간 빈칸 [ ] ${blanks(t)}개를 실제 값으로 채워 주세요.`:'다 썼어요.'}return true}
+ catch(e){pr.stop();st.textContent=aiErr(e);return false}finally{btns.forEach(b=>b.disabled=false)}}
+$('#writeAll').onclick=async()=>{if(!cur.an){$('#wrStatus').textContent='먼저 공고문을 분석해 주세요.';return}const todo=cur.secs.filter(s=>!s.text.trim());if(!todo.length){$('#wrStatus').textContent='빈 목차가 없어요. 고칠 목차는 각각 "다시 쓰기"를 눌러 주세요.';return}
+ $('#writeAll').disabled=true;let i=0;for(const s of todo){i++;$('#wrStatus').textContent=`${todo.length}개 중 ${i}번째 목차를 쓰는 중: ${s.title}`;const a=$(`.sec[data-id="${s.id}"]`);if(!(await writeSec(s,'write',a)))break}
+ $('#writeAll').disabled=false;const b=cur.secs.reduce((n,s)=>n+blanks(s.text),0);$('#wrStatus').textContent=`다 썼어요.${b?` 전체에 채워야 할 빈칸이 ${b}개 있어요.`:''}`};
+
+/* ---------- 모의 심사 ---------- */
+$('#review').onclick=async()=>{const st=$('#rvStatus');if(!cur.an){st.textContent='먼저 공고문을 분석해 주세요.';return}const body=cur.secs.filter(s=>s.text.trim()).map(s=>`## ${s.title}\n${s.text}`).join('\n\n');if(!body){st.textContent='먼저 사업계획서를 써 주세요.';return}
+ if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return}
+ $('#review').disabled=true;const pr=prog(st);
+ try{const ev=(cur.an.evaluation||[]).length?cur.an.evaluation:[{item:'문제인식',points:25},{item:'실현가능성',points:30},{item:'성장전략',points:25},{item:'팀구성',points:20}];
+  const txt=await askAI(`당신은 정부지원사업 서면평가 심사위원입니다. 아래 사업계획서를 공고의 평가항목과 배점으로 냉정하게 채점하세요. JSON 하나만, 설명·코드펜스 없이.
+형식: {"items":[{"item":"평가항목","max":배점,"score":점수,"good":"잘한 점 한 줄","weak":"감점 이유 한 줄","fix":"점수를 올릴 구체적 방법"}],"top_fixes":["가장 효과 큰 보완 3가지"],"blank_warning":"채우지 않은 [ ] 빈칸에 대한 경고 또는 null"}
+규칙: 배점이 없으면 100점을 항목 수로 나눠 쓰세요. 빈칸 [ ]은 내용이 없는 것으로 보고 감점하세요. 근거 없는 주장은 감점.
+[공고] ${cur.an.title||''} / ${cur.an.summary||''}
+[평가항목] ${ev.map(x=>`${x.item}${x.points!=null?`(${x.points}점)`:''}: ${x.focus||''}`).join(' | ')}
+[신청자 구분] ${profile.type||''}
+[사업계획서]
+${body.slice(0,40000)}`,[],{prog:pr,max:6000});pr.stop();cur.review=parseAI(txt);save();renderReview();st.textContent='심사를 마쳤어요.'}
+ catch(e){pr.stop();st.textContent=aiErr(e)}$('#review').disabled=false};
+function renderReview(){const r=cur.review,v=$('#rvView');if(!r){v.innerHTML='';return}const items=Array.isArray(r.items)?r.items:[];const tot=items.reduce((n,x)=>n+(+x.score||0),0),max=items.reduce((n,x)=>n+(+x.max||0),0)||100;
+ v.innerHTML=`<div class="verdict"><span class="big num">${Math.round(tot)} / ${Math.round(max)}점</span><span class="small" style="margin:0">AI 모의 채점이에요. 실제 심사와 다를 수 있어요.</span></div>
+ ${r.blank_warning?`<p class="blank">${esc(r.blank_warning)}</p>`:''}
+ ${items.map(x=>{const p=Math.max(0,Math.min(100,(+x.score||0)/(+x.max||1)*100));return`<div class="score"><b>${esc(x.item)}</b><span class="pts num">${esc(x.score)} / ${esc(x.max)}</span><div class="bar full" style="grid-column:1/-1"><i style="width:${p}%"></i></div><p><b style="color:var(--ok)">좋은 점</b> ${esc(x.good||'-')}</p><p><b style="color:var(--seal)">감점</b> ${esc(x.weak||'-')}</p><p><b>고칠 방법</b> ${esc(x.fix||'-')}</p></div>`}).join('')}
+ ${Array.isArray(r.top_fixes)&&r.top_fixes.length?`<h3>가장 먼저 고칠 것</h3><ol>${r.top_fixes.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:''}
+ <div class="row"><button data-go="3">사업계획서로 돌아가 고치기</button><button class="primary" data-go="5">다음: 제출 준비</button></div>`}
+
+/* ---------- 제출 준비 ---------- */
+function renderDocs(){const a=cur.an,v=$('#docsView');const n=a?dday(a.deadline):null;
+ $('#ddayView').innerHTML=a?`<div class="verdict"><span class="big num" style="color:var(--seal)">${n==null?'마감일 확인':n>=0?'D-'+n:'마감 지남'}</span><span class="small" style="margin:0">${esc(a.title||'')} · 접수 ${esc(a.apply_period||'-')}</span></div>`:'';
+ if(!a){v.innerHTML='<p class="empty">먼저 공고문을 분석해 주세요.</p>';return}const D=a.documents||[];
+ v.innerHTML=D.length?D.map((d,i)=>`<label><input type="checkbox" data-d="${i}" ${cur.docs[i]?'checked':''}><span><b>${esc(d.name)}</b> ${d.required===false?'<span class="tag">해당 시</span>':'<span class="tag" style="color:var(--seal)">필수</span>'}<small>${esc(d.note||'')}</small></span></label>`).join('')+`<p class="small">${D.length}개 중 <span id="docCnt">${D.filter((_,i)=>cur.docs[i]).length}</span>개 준비됨</p>`:'<p class="empty">공고에서 제출서류를 찾지 못했어요. 공고문을 직접 확인해 주세요.</p>';
+ v.querySelectorAll('input').forEach(c=>c.onchange=()=>{cur.docs[c.dataset.d]=c.checked;save();$('#docCnt').textContent=Object.values(cur.docs).filter(Boolean).length})}
+let dl=null;if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+async function saveFile(name,blob){if(dl){try{await dl.save({filename:name,data:blob});return'saved'}catch(e){if(e&&(e.code==='declined'||e.code==='rate_limited'))return e.code;if(e&&e.code==='host_unavailable')return'host'}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);return'saved'}
+const allText=()=>cur.secs.filter(s=>s.text.trim()).map((s,i)=>`${i+1}. ${s.title}\n\n${s.text}`).join('\n\n\n');
+$('#copyAll').onclick=async()=>{const t=allText();if(!t){toast('아직 쓴 내용이 없어요');return}try{await navigator.clipboard.writeText(t);toast('초안 전체를 복사했어요')}catch(e){toast('복사가 안 돼요')}};
+$('#expDocx').onclick=async()=>{const m=$('#expMsg');if(!cur.an){m.textContent='먼저 공고문을 분석해 주세요.';return}$('#expDocx').disabled=true;m.textContent='Word 파일을 만드는 중이에요…';
+ try{if(!window.docx)await loadJS('https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js');const{Document,Packer,Paragraph,TextRun,HeadingLevel,AlignmentType}=window.docx;const F='맑은 고딕';
+  const P=(t,o={})=>new Paragraph({spacing:{after:120,line:300},...o,children:[new TextRun({text:t,font:F,size:o.size||22,bold:o.bold,color:o.color})]});
+  const ch=[P(cur.an.title||'사업계획서',{size:36,bold:true,alignment:AlignmentType.CENTER}),P(`${profile.name||profile.item||''} · ${new Date().toLocaleDateString('ko-KR')} · AI 초안 (제출 전 검토 필요)`,{size:18,color:'666666',alignment:AlignmentType.CENTER})];
+  cur.secs.forEach((s,i)=>{ch.push(new Paragraph({heading:HeadingLevel.HEADING_2,spacing:{before:360,after:160},children:[new TextRun({text:`${i+1}. ${s.title}`,font:F,size:28,bold:true})]}));for(const line of String(s.text||'(작성 전)').split('\n')){if(!line.trim())continue;const ind=/^\s*-/.test(line)?720:/^\s*○/.test(line)?360:0;ch.push(new Paragraph({indent:{left:ind},spacing:{after:80,line:300},children:[new TextRun({text:line.trim(),font:F,size:22,color:/\[[^\]]+\]/.test(line)?'C4282B':undefined})]}))}});
+  ch.push(new Paragraph({pageBreakBefore:true,children:[new TextRun({text:'참고 · 자격 진단과 제출서류',font:F,size:28,bold:true})]}));
+  for(const x of[...(cur.an.eligibility||[]),...(cur.an.exclusions||[])])ch.push(P(`[${(CH[x.status]||CH.check)[1]}] ${x.item} — ${x.reason||''}`));
+  ch.push(P(' '));for(const[i,d]of(cur.an.documents||[]).entries())ch.push(P(`${cur.docs[i]?'☑':'☐'} ${d.name}${d.note?' — '+d.note:''}`));
+  const doc=new Document({styles:{default:{document:{run:{font:F}}}},sections:[{children:ch}]});const blob=await Packer.toBlob(doc);
+  const r=await saveFile(`${(cur.an.title||'사업계획서').replace(/[\\/:*?"<>|]/g,'').slice(0,40)}_초안.docx`,blob);m.textContent=r==='saved'?'저장했어요. 다운로드 폴더를 확인해 주세요. 빨간 글씨가 채워야 할 빈칸이에요.':r==='declined'?'저장을 취소했어요.':r==='host'?'이 앱에서는 저장이 안 돼요. 브라우저에서 열어 주세요.':'잠시 뒤 다시 눌러 주세요.'}
+ catch(e){m.textContent='Word 파일을 만들지 못했어요. 다시 눌러 주세요.'}$('#expDocx').disabled=false};
+
+/* ---------- 다시 진단 ---------- */
+$('#recheck').onclick=async()=>{const st=$('#elStatus');if(!cur.an){st.textContent='먼저 공고문을 분석해 주세요.';return}if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return}$('#recheck').disabled=true;const pr=prog(st);
+ try{const a=cur.an,txt=await askAI(`정부지원사업 자격 진단입니다. 신청자 정보로 각 항목을 다시 판단해 JSON 하나만 출력하세요.
+형식: {"eligibility":[{"item":"","detail":"","status":"ok|no|check","reason":""}],"exclusions":[{"item":"","status":"ok|no|check","reason":""}],"bonus":[{"item":"","points":null,"status":"ok|no|check"}]}
+규칙: 항목 목록과 순서는 그대로. ok=충족, no=명백히 불충족, check=확인 필요. 오늘 날짜 기준으로 업력·나이 계산.
+[항목] ${JSON.stringify({eligibility:(a.eligibility||[]).map(x=>({item:x.item,detail:x.detail})),exclusions:(a.exclusions||[]).map(x=>({item:x.item})),bonus:(a.bonus||[]).map(x=>({item:x.item,points:x.points}))})}
+[신청자 정보]
+${profileText()}`,[],{prog:pr,max:4000});pr.stop();const r=parseAI(txt);for(const k of['eligibility','exclusions','bonus'])if(Array.isArray(r[k])&&r[k].length)a[k]=r[k];save();renderElig();st.textContent='다시 진단했어요.'}
+ catch(e){pr.stop();st.textContent=aiErr(e)}$('#recheck').disabled=false};
+
+function renderAll(){renderProj();fillProfile();renderAnn();renderElig();renderSecs();renderReview();renderDocs();showFiles()}
+renderAll();go(+(LS.get('gs_step')||0)||0);
+}
+</script>
+</body></html>
