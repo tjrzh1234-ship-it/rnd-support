@@ -191,14 +191,14 @@ details.set summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32
   <div class="docs" id="docsView"><p class="empty">먼저 공고문을 분석해 주세요.</p></div>
   <h3>공고 양식에 채워 넣기</h3>
   <p class="small" style="margin:0 0 10px">공고에 붙은 사업계획서 양식 파일을 넣으면, 목차마다 쓴 글과 그림을 양식의 해당 제목 아래에 넣어 새 파일로 저장해요. 원본 양식은 바뀌지 않아요.</p>
-  <label class="drop" style="padding:16px">양식 파일 넣기 (.hwpx, .docx)<br><span class="small">공고에 Word(.docx) 양식이 같이 있으면 그걸 넣으세요. 한글(.hwp)만 있으면 한글에서 "다른 이름으로 저장 → HWPX 문서"로 바꿔 넣어 주세요</span><input type="file" id="tplFile" accept=".hwpx,.docx,.hwp" hidden></label>
+  <label class="drop" style="padding:16px">양식 파일 넣기 (.hwp, .hwpx, .docx)<br><span class="small">공고에 붙은 한글 양식을 그대로 넣으면 돼요. 결과도 한글(.hwp)로 받을 수 있어요</span><input type="file" id="tplFile" accept=".hwp,.hwpx,.docx" hidden></label>
   <p class="status" id="tplMsg" aria-live="polite"></p>
   <div id="tplMap"></div>
   <div id="tplOpts" class="row" style="margin-top:10px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplGuide" style="width:auto;min-height:0"> ※ 작성 안내 문구 지우기 (공고가 양식 변경을 막으면 끄세요)</label><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplFig" checked style="width:auto;min-height:0"> 그림도 넣기</label></div>
-  <div class="row"><button class="primary" id="tplFill" hidden>양식에 채워서 저장</button></div>
+  <div class="row"><span id="tplFmt" hidden></span><button class="primary" id="tplFill" hidden>양식에 채워서 저장</button></div>
   <h3>내려받기</h3>
-  <div class="row" style="margin-top:0"><button id="expDocx">Word(.docx)로 저장</button><button id="copyAll">초안 전체 복사</button></div>
-  <p class="small" id="expMsg">사업계획서 초안과 그림, 자격 진단, 제출서류 목록이 담겨요. Word 파일은 한글(HWP)에서도 열려요. 공고의 한글 양식에 옮길 때는 글은 목차별로 복사하고, 그림은 4단계의 "이미지 복사" 후 Ctrl+V로 붙여 넣으면 돼요.</p>
+  <div class="row" style="margin-top:0"><button class="primary" id="expHwp">한글(.hwp)로 저장</button><button id="expDocx">Word(.docx)로 저장</button><button id="copyAll">초안 전체 복사</button></div>
+  <p class="small" id="expMsg">공고 양식 없이 초안만 받을 때 써요. 사업계획서 글과 그림, 자격 진단, 제출서류 목록이 담겨요. 제출용은 위의 "공고 양식에 채워 넣기"를 쓰세요.</p>
   <h3>이 신청 건</h3>
   <div class="row" style="margin-top:0"><button id="delProj">이 신청 건 지우기</button></div>
 </section>
@@ -622,7 +622,29 @@ $('#recheck').onclick=async()=>{const st=$('#elStatus');if(!cur.an){st.textConte
 ${profileText()}`,[],{prog:pr,max:4000});pr.stop();const r=parseAI(txt);for(const k of['eligibility','exclusions','bonus'])if(Array.isArray(r[k])&&r[k].length)a[k]=r[k];save();renderElig();st.textContent='다시 진단했어요.'}
  catch(e){pr.stop();st.textContent=aiErr(e)}$('#recheck').disabled=false};
 
-/* ---------- 공고 양식에 채워 넣기 (HWPX·DOCX) ---------- */
+/* ---------- 한글(HWP) 변환기: 브라우저 안에서 도는 파이썬(Pyodide) + python-hwpx ---------- */
+const PYO='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/',HWPX_WHL='https://files.pythonhosted.org/packages/4f/0c/fbfc91f5f764321661a5d20ed4e2bb40959672b9cca265305368016113ea/python_hwpx-7.0.3-py3-none-any.whl';
+const GSHWP="import warnings,json\nwarnings.filterwarnings('ignore')\nfrom hwpx import HwpxDocument\ndef conv(src,dst):\n    HwpxDocument.open(src).save(dst)\ndef plain(jpath,dst):\n    J=json.load(open(jpath,encoding='utf-8'));F='맑은 고딕'\n    d=HwpxDocument.new();hdr=d._root.headers[0]\n    def center(p):p.para_pr_id_ref=hdr.ensure_paragraph_format(base_para_pr_id=p.para_pr_id_ref,alignment='CENTER')\n    def para(runs,ctr=False):\n        p=d.add_paragraph('',include_run=False)\n        for t,o in runs:p.add_run(t,font=F,**o)\n        if ctr:center(p)\n        return p\n    para([(J['title'],dict(bold=True,size=16))],True);para([(J['sub'],dict(size=9,color='#666666'))],True)\n    for s in J['secs']:\n        para([(' ',dict(size=11))]);para([(s['title'],dict(bold=True,size=13))])\n        for ln in s['lines']:para([(g['t'],dict(size=11,bold=ln.get('b',False),**({'color':'#C4282B'} if g.get('red') else {}))) for g in ln['segs']])\n        for f in s['figs']:\n            d.add_picture(open(f['path'],'rb').read(),'png',width_mm=160,alignment='CENTER');para([(f['cap'],dict(bold=True,size=10))],True)\n    for x in J.get('tail',[]):para([(x,dict(size=10))])\n    d.save(dst)\n";
+let pyP=null;
+function hwpEngine(st){if(pyP)return pyP;pyP=(async()=>{if(st)st.innerHTML='<span class="busy"></span>한글 변환기를 준비하는 중이에요. 처음 한 번만 10~30초 걸려요…';
+ if(!window.loadPyodide)await loadJS(PYO+'pyodide.js');const py=await loadPyodide({indexURL:PYO});await py.loadPackage('lxml');
+ const r=await fetch(HWPX_WHL);if(!r.ok)throw new Error('변환기를 내려받지 못했어요');py.FS.writeFile('/tmp/hw.whl',new Uint8Array(await r.arrayBuffer()));
+ py.runPython("import zipfile,site;zipfile.ZipFile('/tmp/hw.whl').extractall(site.getsitepackages()[0])");py.FS.writeFile('/tmp/gshwp.py',GSHWP);py.runPython("import sys;sys.path.insert(0,'/tmp');import gshwp");return py})();
+ pyP.catch(()=>{pyP=null});return pyP}
+const tick=()=>new Promise(r=>setTimeout(r,60));
+async function hwpConv(bytes,from,to,st){const py=await hwpEngine(st);if(st)st.innerHTML=`<span class="busy"></span>${to==='hwp'?'한글(.hwp) 파일로 바꾸는 중이에요…':'한글 파일을 읽는 중이에요…'}`;await tick();
+ const a='/tmp/in.'+from,b='/tmp/out.'+to;try{py.FS.unlink(b)}catch(e){}py.FS.writeFile(a,new Uint8Array(bytes));py.runPython(`gshwp.conv('${a}','${b}')`);return py.FS.readFile(b)}
+const hwpErr=e=>{const m=String(e&&e.message||e||'');return /protect|암호|배포용|distribut/i.test(m)?'암호가 걸렸거나 배포용으로 저장된 한글 파일이라 열 수 없어요.':/fetch|network|Failed to fetch|내려받지/i.test(m)?'한글 변환기를 내려받지 못했어요. 인터넷이나 회사 방화벽을 확인해 주세요.':'한글 파일을 처리하지 못했어요'+(m?': '+m.slice(0,120):'.')};
+$('#expHwp').onclick=async()=>{const m=$('#expMsg');if(!cur.an){m.textContent='먼저 공고문을 분석해 주세요.';return}$('#expHwp').disabled=true;
+ try{const py=await hwpEngine(m);const J={title:cur.an.title||'사업계획서',sub:`${profile.name||profile.item||''} · ${new Date().toLocaleDateString('ko-KR')} · AI 초안 (제출 전 검토 필요)`,secs:[],tail:[]};let n=0;
+  for(const[i,s]of cur.secs.entries()){const o={title:`${i+1}. ${s.title}`,lines:[],figs:[]};for(const line of String(s.text||'(작성 전)').split('\n')){if(!line.trim())continue;const L=indentLine(line);o.lines.push({b:/^□/.test(L),segs:splitBlank(L)})}
+   for(const[j,g]of(s.figs||[]).entries()){m.innerHTML=`<span class="busy"></span>그림 ${++n}개째를 준비하는 중이에요…`;try{const p=await figPNG(g),path=`/tmp/fig${n}.png`;py.FS.writeFile(path,new Uint8Array(await p.blob.arrayBuffer()));o.figs.push({path,cap:`<그림 ${figNo(s,j)}> ${g.cap||''}`})}catch(e){}}J.secs.push(o)}
+  J.tail=['','[참고] 자격 진단',...[...(cur.an.eligibility||[]),...(cur.an.exclusions||[])].map(x=>`[${(CH[x.status]||CH.check)[1]}] ${x.item} — ${x.reason||''}`),'','[참고] 제출서류',...(cur.an.documents||[]).map((d,i)=>`${cur.docs[i]?'☑':'☐'} ${d.name}${d.note?' — '+d.note:''}`)];
+  py.FS.writeFile('/tmp/plain.json',JSON.stringify(J));m.innerHTML='<span class="busy"></span>한글(.hwp) 파일을 만드는 중이에요…';await tick();try{py.FS.unlink('/tmp/plain.hwp')}catch(e){}py.runPython("gshwp.plain('/tmp/plain.json','/tmp/plain.hwp')");
+  const r=await saveFile(`${(cur.an.title||'사업계획서').replace(/[\\/:*?"<>|]/g,'').slice(0,40)}_초안.hwp`,new Blob([py.FS.readFile('/tmp/plain.hwp')],{type:'application/x-hwp'}));
+  m.textContent=r==='saved'?'한글(.hwp)로 저장했어요. 한글에서 열어 보세요. 빨간 글씨가 채워야 할 빈칸이에요.':'저장하지 못했어요. 다시 눌러 주세요.'}
+ catch(e){console.error(e);m.textContent=hwpErr(e)}$('#expHwp').disabled=false};
+/* ---------- 공고 양식에 채워 넣기 (HWP·HWPX·DOCX) ---------- */
 let tpl=null;
 const NS={hp:'http://www.hancom.co.kr/hwpml/2011/paragraph',hc:'http://www.hancom.co.kr/hwpml/2011/core',hh:'http://www.hancom.co.kr/hwpml/2011/head',w:'http://schemas.openxmlformats.org/wordprocessingml/2006/main'};
 const getZip=async()=>{if(!window.JSZip)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');return window.JSZip};
@@ -652,9 +674,9 @@ function scanAfter(top,kind,stops){let n=top.nextElementSibling;const guides=[],
   if(isGuide(n,kind)&&!ph.some(p=>textOf(p).trim())){guides.push(n);ph.length=0;n=n.nextElementSibling;continue}
   if(isPlain(n,kind)&&MARK.test(textOf(n))){ph.push(n);n=n.nextElementSibling;continue}break}
  return{guides,ph,mark:ph.find(p=>textOf(p).trim())}}
-async function loadTpl(f,quiet){const st=$('#tplMsg'),nm=f.name.toLowerCase();
- if(/\.hwp$/.test(nm)){tpl=null;renderTpl();st.innerHTML='한글(.hwp) 파일은 바로 고칠 수 없어요. 공고에 <b>Word(.docx) 양식</b>이 함께 있으면 그걸 넣어 주세요. 없으면 한글에서 <b>파일 → 다른 이름으로 저장 → "HWPX 문서(*.hwpx)"</b>로 저장해 넣어 주세요.';return}
- if(!/\.(hwpx|docx)$/.test(nm)){st.textContent='HWPX(.hwpx) 또는 Word(.docx) 양식만 넣을 수 있어요.';return}
+async function loadTpl(f,quiet,orig){const st=$('#tplMsg'),nm=f.name.toLowerCase();
+ if(/\.hwp$/.test(nm)){try{const b=await hwpConv(await f.arrayBuffer(),'hwp','hwpx',st);return loadTpl(new File([b],f.name.replace(/\.hwp$/i,'.hwpx')),quiet,f.name)}catch(e){console.error(e);tpl=null;renderTpl();st.textContent=hwpErr(e);return}}
+ if(!/\.(hwpx|docx)$/.test(nm)){st.textContent='한글(.hwp, .hwpx) 또는 Word(.docx) 양식만 넣을 수 있어요.';return}
  if(!quiet)st.textContent='양식을 읽는 중이에요…';
  try{const JSZip=await getZip(),zip=await JSZip.loadAsync(await f.arrayBuffer()),kind=nm.endsWith('.hwpx')?'hwpx':'docx';const docs=[];
   if(kind==='hwpx'){const secs=Object.keys(zip.files).filter(p=>/^Contents\/section\d+\.xml$/i.test(p)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]);for(const p of secs)docs.push({path:p,doc:XP(await zip.file(p).async('string'))})}
@@ -663,13 +685,14 @@ async function loadTpl(f,quiet){const st=$('#tplMsg'),nm=f.name.toLowerCase();
   const paras=[];for(const d of docs)for(const p of d.doc.getElementsByTagNameNS(KN(kind),'p')){const ctx=ctxOf(p,kind);if(ctx==='skip')continue;const text=ownText(p,kind).replace(/\s+/g,' ').trim();paras.push({el:p,top:topOf(p,kind),text,ctx,i:paras.length,doc:d})}
   const seen=new Set(),cands=[];for(const p of paras){if(p.text.length<2||p.text.length>90||/^[※*]/.test(p.text)||!(HEAD_RE.test(p.text)||KEYS.test(p.text))||!p.top||isGuide(p.top,kind)||/^[\d.~\s0O-]+$/.test(p.text))continue;const k=p.top;if(seen.has(k)&&p.ctx!=='table')continue;seen.add(k);
    p.grp=grpOf(p.text);p.write=p.ctx!=='table'&&!!scanAfter(p.top,kind,new Set()).mark;cands.push(p.i)}
-  tpl={kind,name:f.name,file:f,zip,docs,paras,cands,map:{}};autoMap();renderTpl();
+  tpl={kind,name:orig||f.name,file:f,src:orig?'hwp':kind,zip,docs,paras,cands,map:{}};autoMap();renderTpl();
   if(!quiet){const n=Object.values(tpl.map).filter(v=>v>=0).length;st.textContent=`양식을 읽었어요. 목차 ${cur.secs.length}개 중 ${n}개의 들어갈 자리를 찾았어요. 아래에서 맞는지 확인해 주세요.`}}
  catch(e){console.error(e);tpl=null;renderTpl();st.textContent='양식 파일을 읽지 못했어요. 한글이나 Word에서 다시 저장한 뒤 넣어 주세요.'}}
 function autoMap(){let prev=-1;const used=new Set();for(const s of cur.secs){const sg=grpOf(s.title)||grpOf(s.guide);let best=-1,bs=0;
  for(const i of tpl.cands){const p=tpl.paras[i];let sc=simScore(s.title,p.text);if(sg&&p.grp===sg)sc+=.45;if(p.ctx==='table')sc-=.6;if(p.write)sc+=.2;if(/^\s*\d/.test(p.text))sc+=.08;sc+=i>prev?.05:-.1;if(used.has(i))sc-=.5;if(sc>bs){bs=sc;best=i}}
  tpl.map[s.id]=bs>=.35?best:-1;if(best>=0&&bs>=.35){prev=best;used.add(best)}}}
-function renderTpl(){const v=$('#tplMap');if(!tpl){v.innerHTML='';$('#tplFill').hidden=true;return}$('#tplFill').hidden=false;
+function renderTpl(){const v=$('#tplMap'),fm=$('#tplFmt');if(!tpl){v.innerHTML='';$('#tplFill').hidden=true;fm.hidden=true;return}$('#tplFill').hidden=false;fm.hidden=false;
+ const prevF=fm.querySelector('select')&&fm.querySelector('select').value;fm.innerHTML=`<label class="small" style="display:flex;gap:8px;align-items:center;margin:0">저장 형식 <select id="tplFmtSel" style="width:auto;min-height:36px;padding:4px 10px">${tpl.kind==='hwpx'?'<option value="hwp">한글 (.hwp)</option><option value="hwpx">한글 (.hwpx)</option>':'<option value="docx">Word (.docx)</option>'}</select></label>`;if(prevF&&fm.querySelector(`option[value="${prevF}"]`))fm.querySelector('select').value=prevF;
  const opt=i=>{const p=tpl.paras[i];return`<option value="${i}">${esc(p.text.slice(0,60))}${p.ctx==='table'?' (표 안)':''}</option>`};
  v.innerHTML=`<p class="small" style="margin:12px 0 6px">${esc(tpl.name)} · 목차마다 글이 들어갈 양식의 제목을 고르세요. 글은 그 제목 아래 작성 칸(ㅇ)에 들어가고, 양식의 표는 그대로 남아요.</p>`+cur.secs.map(s=>`<label class="f tplrow"><span>${esc(s.title)}${s.text.trim()?'':' <span class="tag">글 없음</span>'}</span><select data-tm="${s.id}"><option value="-1">(넣지 않음)</option>${tpl.cands.filter(i=>tpl.paras[i].ctx!=='table'||Object.values(tpl.map).includes(i)).map(opt).join('')}</select></label>`).join('');
  v.querySelectorAll('select').forEach(x=>{x.value=String(tpl.map[x.dataset.tm]??-1);x.onchange=()=>{tpl.map[x.dataset.tm]=+x.value}})}
@@ -681,10 +704,11 @@ async function fillTpl(){const st=$('#tplMsg');if(!tpl)return;const useMap=cur.s
  try{const withFig=$('#tplFig').checked,rmGuide=$('#tplGuide').checked;const figs=[];
   if(withFig)for(const s of useMap)for(const[j,g]of(s.figs||[]).entries()){st.textContent=`그림 ${figs.length+1}개째를 준비하는 중이에요…`;try{const p=await figPNG(g);figs.push({s,g,j,buf:await p.blob.arrayBuffer(),w:p.w,h:p.h})}catch(e){}}
   const out=tpl.kind==='hwpx'?await fillHwpx(useMap,figs,rmGuide):await fillDocx(useMap,figs,rmGuide);
-  const r=await saveFile(tpl.name.replace(/\.(hwpx|docx)$/i,'')+'_작성.'+tpl.kind,out);
-  const msg=r==='saved'?`저장했어요. ${tpl.kind==='hwpx'?'한글':'Word나 한글'}에서 열어 보세요. 목차 ${useMap.length}개${figs.length?`, 그림 ${figs.length}개`:''}를 넣었어요. 빨간 글씨는 채워야 할 빈칸이에요.${dup?' (같은 자리에 둘 이상 넣은 목차가 있어 순서대로 이어 붙였어요)':''}`:'저장하지 못했어요. 다시 눌러 주세요.';
+  const fmt=$('#tplFmtSel')?$('#tplFmtSel').value:tpl.kind;let blob=out;if(fmt==='hwp')blob=new Blob([await hwpConv(await out.arrayBuffer(),'hwpx','hwp',st)],{type:'application/x-hwp'});
+  const r=await saveFile(tpl.name.replace(/\.(hwpx|hwp|docx)$/i,'')+'_작성.'+fmt,blob);
+  const msg=r==='saved'?`저장했어요. ${fmt==='docx'?'Word나 한글':'한글'}에서 열어 보세요.${fmt==='hwp'?' (혹시 안 열리면 저장 형식을 .hwpx로 바꿔 다시 저장해 보세요)':''} 목차 ${useMap.length}개${figs.length?`, 그림 ${figs.length}개`:''}를 넣었어요. 빨간 글씨는 채워야 할 빈칸이에요.${dup?' (같은 자리에 둘 이상 넣은 목차가 있어 순서대로 이어 붙였어요)':''}`:'저장하지 못했어요. 다시 눌러 주세요.';
   const keep={...tpl.map};await loadTpl(tpl.file,true);if(tpl){tpl.map=keep;renderTpl()}st.textContent=msg}
- catch(e){console.error(e);st.textContent='양식에 채우지 못했어요: '+(e&&e.message?e.message:'알 수 없는 오류')}$('#tplFill').disabled=false}
+ catch(e){console.error(e);st.textContent=/gshwp|pyodide|PythonError/i.test(String(e&&e.message||e))?hwpErr(e):'양식에 채우지 못했어요: '+(e&&e.message?e.message:'알 수 없는 오류')}$('#tplFill').disabled=false}
 /* 섹션별 삽입 위치 계산: 작성칸(ㅇ)이 있으면 그 자리를 글로 바꾸고, 없으면 안내문 바로 아래 */
 function plan(secs,kind,rm){const tops=new Set(secs.map(s=>tpl.paras[tpl.map[s.id]].top)),out=new Map();
  for(const s of secs){const top=tpl.paras[tpl.map[s.id]].top;if(out.has(top)){out.get(top).secs.push(s);continue}const sc=scanAfter(top,kind,tops);let before=null,after=top,remove=[];
