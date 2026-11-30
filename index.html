@@ -191,10 +191,10 @@ details.set summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:32
   <div class="docs" id="docsView"><p class="empty">먼저 공고문을 분석해 주세요.</p></div>
   <h3>공고 양식에 채워 넣기</h3>
   <p class="small" style="margin:0 0 10px">공고에 붙은 사업계획서 양식 파일을 넣으면, 목차마다 쓴 글과 그림을 양식의 해당 제목 아래에 넣어 새 파일로 저장해요. 원본 양식은 바뀌지 않아요.</p>
-  <label class="drop" style="padding:16px">양식 파일 넣기 (.hwpx, .docx)<br><span class="small">한글(.hwp) 양식은 한글에서 "다른 이름으로 저장 → HWPX 문서"로 바꿔 넣어 주세요</span><input type="file" id="tplFile" accept=".hwpx,.docx,.hwp" hidden></label>
+  <label class="drop" style="padding:16px">양식 파일 넣기 (.hwpx, .docx)<br><span class="small">공고에 Word(.docx) 양식이 같이 있으면 그걸 넣으세요. 한글(.hwp)만 있으면 한글에서 "다른 이름으로 저장 → HWPX 문서"로 바꿔 넣어 주세요</span><input type="file" id="tplFile" accept=".hwpx,.docx,.hwp" hidden></label>
   <p class="status" id="tplMsg" aria-live="polite"></p>
   <div id="tplMap"></div>
-  <div id="tplOpts" class="row" style="margin-top:10px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplGuide" checked style="width:auto;min-height:0"> ※ 작성 안내 문구 지우기</label><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplFig" checked style="width:auto;min-height:0"> 그림도 넣기</label></div>
+  <div id="tplOpts" class="row" style="margin-top:10px"><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplGuide" style="width:auto;min-height:0"> ※ 작성 안내 문구 지우기 (공고가 양식 변경을 막으면 끄세요)</label><label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="tplFig" checked style="width:auto;min-height:0"> 그림도 넣기</label></div>
   <div class="row"><button class="primary" id="tplFill" hidden>양식에 채워서 저장</button></div>
   <h3>내려받기</h3>
   <div class="row" style="margin-top:0"><button id="expDocx">Word(.docx)로 저장</button><button id="copyAll">초안 전체 복사</button></div>
@@ -623,76 +623,112 @@ ${profileText()}`,[],{prog:pr,max:4000});pr.stop();const r=parseAI(txt);for(cons
  catch(e){pr.stop();st.textContent=aiErr(e)}$('#recheck').disabled=false};
 
 /* ---------- 공고 양식에 채워 넣기 (HWPX·DOCX) ---------- */
-let tpl=null;// {kind,name,zip,docs:[{path,doc}],paras:[{el,text,inTbl,i}],cands:[i],map:{secId:paraIndex|-1}}
+let tpl=null;
 const NS={hp:'http://www.hancom.co.kr/hwpml/2011/paragraph',hc:'http://www.hancom.co.kr/hwpml/2011/core',hh:'http://www.hancom.co.kr/hwpml/2011/head',w:'http://schemas.openxmlformats.org/wordprocessingml/2006/main'};
 const getZip=async()=>{if(!window.JSZip)await loadJS('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');return window.JSZip};
 const XP=t=>new DOMParser().parseFromString(t,'application/xml'),XS=d=>'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>'+new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*>/,'');
 const kids=(el,ns,ln)=>[...el.children].filter(c=>c.namespaceURI===ns&&c.localName===ln);
-function ownText(p,kind){if(kind==='hwpx'){let t='';for(const r of kids(p,NS.hp,'run'))for(const c of r.children)if(c.localName==='t')t+=c.textContent;return t}
- let t='';for(const r of[...kids(p,NS.w,'r'),...kids(p,NS.w,'hyperlink').flatMap(h=>kids(h,NS.w,'r'))])for(const c of kids(r,NS.w,'t'))t+=c.textContent;return t}
-const inTable=(el,kind)=>{for(let e=el.parentElement;e;e=e.parentElement)if(e.localName===(kind==='hwpx'?'tc':'tc'))return true;return false};
-const HEAD_RE=/^\s*((\d{1,2}(-\d{1,2})*)\s*[.)]|[□■◆◇▶●]|[ⅠⅡⅢⅣⅤⅥ]|[IVX]{1,4}\s*\.|[가-하]\s*[.)]|[①-⑳])/,KEYS=/문제|실현|성장|팀|구성|개요|현황|필요성|목표|시장|사업화|계획|전략|problem|solution|scale|team/i;
-const norm=s=>String(s||'').toLowerCase().replace(/^\s*(\d{1,2}(-\d{1,2})*\s*[.)]|[□■◆◇▶●①-⑳]|[ⅠⅡⅢⅣⅤ]\s*\.?)/,'').replace(/[^가-힣a-z0-9]/g,'');
+const KN=k=>k==='hwpx'?NS.hp:NS.w;
+function textOf(el){let s='';const walk=n=>{for(const c of n.children){if(c.localName==='Fallback')continue;if(c.localName==='t'&&(c.namespaceURI===NS.w||c.namespaceURI===NS.hp))s+=c.textContent;else walk(c)}};walk(el);return s}
+function ownText(p,kind){let t='';const W=KN(kind);const runs=kind==='hwpx'?kids(p,W,'run'):[...kids(p,W,'r'),...kids(p,W,'hyperlink').flatMap(h=>kids(h,W,'r'))];for(const r of runs)for(const c of kids(r,W,'t'))t+=c.textContent;return t}
+const isRoot=(e,kind)=>kind==='hwpx'?e.parentNode===e.ownerDocument.documentElement:(e.parentElement&&e.parentElement.localName==='body');
+const topOf=(e,kind)=>{while(e&&!isRoot(e,kind))e=e.parentElement;return e};
+function ctxOf(p,kind){if(isRoot(p,kind))return'body';for(let e=p.parentElement;e;e=e.parentElement){if(e.localName==='Fallback')return'skip';if(isRoot(e,kind))break}const top=topOf(p,kind);if(!top)return'skip';
+ const tb=top.localName==='tbl'?top:top.getElementsByTagNameNS(KN(kind),'tbl')[0];let inTb=false;for(let e=p.parentElement;e&&e!==top.parentElement;e=e.parentElement)if(e.localName==='tbl')inTb=true;
+ if(inTb&&tb)return tb.getElementsByTagNameNS(KN(kind),'tc').length<=1?'box':'table';return'box'}
+const HEAVY={docx:['drawing','pict','object','tbl','sectPr','txbxContent'],hwpx:['tbl','pic','rect','ellipse','container','secPr','ctrl','drawText','equation','ole','line','polygon','curve','arc']};
+const isPlain=(p,kind)=>p.localName==='p'&&!HEAVY[kind].some(n=>p.getElementsByTagNameNS('*',n).length);
+const MARK=/^\s*(ㅇ|○|◦|o|O|-|·|•|□|▪)?\s*$/;
+const isGuide=(b,kind)=>{const t=textOf(b).trim();if(!/^[※*]/.test(t))return false;if(b.localName==='tbl')return b.getElementsByTagNameNS(KN(kind),'tc').length<=1;return true};
+const HEAD_RE=/^\s*((\d{1,2}(-\d{1,2})*)\s*[.)]|[□■◆◇▶●<〈]|[ⅠⅡⅢⅣⅤⅥ]|[IVX]{1,4}\s*\.|[가-하]\s*[.)]|[①-⑳])/,KEYS=/문제|실현|성장|팀|구성|개요|현황|필요성|목표|시장|사업화|계획|전략|사업비|problem|solution|scale|team/i;
+const GRP=[['B',/사업비|집행\s*계획|예산|자금\s*소요/],['P',/문제|필요성|배경|problem/i],['S',/실현|개발\s*(계획|방안|현황)|solution|구체화/i],['G',/성장|scale|시장|사업화|수익|비즈니스|마케팅|판로|투자|경쟁/i],['T',/팀|team|대표자|인력|조직|역량/i]];
+const grpOf=s=>{for(const[g,r]of GRP)if(r.test(s))return g;return''};
+const norm=s=>String(s||'').toLowerCase().replace(/^\s*(\d{1,2}(-\d{1,2})*\s*[.)]|[□■◆◇▶●①-⑳<〈]|[ⅠⅡⅢⅣⅤ]\s*\.?)/,'').replace(/[^가-힣a-z0-9]/g,'');
 const big=s=>{const n=norm(s),o=new Set();for(let i=0;i<n.length-1;i++)o.add(n.slice(i,i+2));if(n.length===1)o.add(n);return o};
 function simScore(a,b){const A=big(a),B=big(b);if(!A.size||!B.size)return 0;let k=0;for(const x of A)if(B.has(x))k++;return .7*k/A.size+.3*k/(A.size+B.size-k)}
-async function loadTpl(f){const st=$('#tplMsg'),nm=f.name.toLowerCase();
- if(/\.hwp$/.test(nm)){tpl=null;renderTpl();st.innerHTML='한글(.hwp) 파일은 바로 고칠 수 없어요. <b>한글에서 양식을 열고 → 파일 → 다른 이름으로 저장 → 파일 형식을 "HWPX 문서(*.hwpx)"로</b> 바꿔 저장한 뒤 그 파일을 넣어 주세요.';return}
+/* 제목 다음: 안내문(※) → 작성칸(ㅇ·빈 줄) 찾기 */
+function scanAfter(top,kind,stops){let n=top.nextElementSibling;const guides=[],ph=[];
+ while(n&&!stops.has(n)){if(/^(bookmarkStart|bookmarkEnd|proofErr|permStart|permEnd)$/.test(n.localName)){n=n.nextElementSibling;continue}
+  if(isGuide(n,kind)&&!ph.some(p=>textOf(p).trim())){guides.push(n);ph.length=0;n=n.nextElementSibling;continue}
+  if(isPlain(n,kind)&&MARK.test(textOf(n))){ph.push(n);n=n.nextElementSibling;continue}break}
+ return{guides,ph,mark:ph.find(p=>textOf(p).trim())}}
+async function loadTpl(f,quiet){const st=$('#tplMsg'),nm=f.name.toLowerCase();
+ if(/\.hwp$/.test(nm)){tpl=null;renderTpl();st.innerHTML='한글(.hwp) 파일은 바로 고칠 수 없어요. 공고에 <b>Word(.docx) 양식</b>이 함께 있으면 그걸 넣어 주세요. 없으면 한글에서 <b>파일 → 다른 이름으로 저장 → "HWPX 문서(*.hwpx)"</b>로 저장해 넣어 주세요.';return}
  if(!/\.(hwpx|docx)$/.test(nm)){st.textContent='HWPX(.hwpx) 또는 Word(.docx) 양식만 넣을 수 있어요.';return}
- st.textContent='양식을 읽는 중이에요…';
+ if(!quiet)st.textContent='양식을 읽는 중이에요…';
  try{const JSZip=await getZip(),zip=await JSZip.loadAsync(await f.arrayBuffer()),kind=nm.endsWith('.hwpx')?'hwpx':'docx';const docs=[];
   if(kind==='hwpx'){const secs=Object.keys(zip.files).filter(p=>/^Contents\/section\d+\.xml$/i.test(p)).sort((a,b)=>+a.match(/\d+/)[0]-+b.match(/\d+/)[0]);for(const p of secs)docs.push({path:p,doc:XP(await zip.file(p).async('string'))})}
   else docs.push({path:'word/document.xml',doc:XP(await zip.file('word/document.xml').async('string'))});
   if(!docs.length||docs.some(d=>d.doc.querySelector('parsererror')))throw 0;
-  const paras=[];for(const d of docs)for(const p of d.doc.getElementsByTagNameNS(kind==='hwpx'?NS.hp:NS.w,'p')){const text=ownText(p,kind).replace(/\s+/g,' ').trim();paras.push({el:p,text,inTbl:inTable(p,kind),i:paras.length,doc:d})}
-  const cands=paras.filter(p=>p.text.length>=2&&p.text.length<=90&&!/^[※*]/.test(p.text)&&(HEAD_RE.test(p.text)||KEYS.test(p.text))).map(p=>p.i);
-  tpl={kind,name:f.name,zip,docs,paras,cands,map:{}};autoMap();renderTpl();
-  const n=Object.values(tpl.map).filter(v=>v>=0).length;st.textContent=`양식을 읽었어요. 목차 ${cur.secs.length}개 중 ${n}개의 들어갈 자리를 찾았어요. 아래에서 맞는지 확인해 주세요.`}
- catch(e){tpl=null;renderTpl();st.textContent='양식 파일을 읽지 못했어요. 한글이나 Word에서 다시 저장한 뒤 넣어 주세요.'}}
-function autoMap(){let prev=-1;for(const s of cur.secs){let best=-1,bs=0;for(const i of tpl.cands){const p=tpl.paras[i];let sc=simScore(s.title,p.text)-(p.inTbl?.18:0)+(i>prev?.05:-.1);if(sc>bs){bs=sc;best=i}}tpl.map[s.id]=bs>=.3?best:-1;if(tpl.map[s.id]>=0)prev=tpl.map[s.id]}}
+  const paras=[];for(const d of docs)for(const p of d.doc.getElementsByTagNameNS(KN(kind),'p')){const ctx=ctxOf(p,kind);if(ctx==='skip')continue;const text=ownText(p,kind).replace(/\s+/g,' ').trim();paras.push({el:p,top:topOf(p,kind),text,ctx,i:paras.length,doc:d})}
+  const seen=new Set(),cands=[];for(const p of paras){if(p.text.length<2||p.text.length>90||/^[※*]/.test(p.text)||!(HEAD_RE.test(p.text)||KEYS.test(p.text))||!p.top||isGuide(p.top,kind)||/^[\d.~\s0O-]+$/.test(p.text))continue;const k=p.top;if(seen.has(k)&&p.ctx!=='table')continue;seen.add(k);
+   p.grp=grpOf(p.text);p.write=p.ctx!=='table'&&!!scanAfter(p.top,kind,new Set()).mark;cands.push(p.i)}
+  tpl={kind,name:f.name,file:f,zip,docs,paras,cands,map:{}};autoMap();renderTpl();
+  if(!quiet){const n=Object.values(tpl.map).filter(v=>v>=0).length;st.textContent=`양식을 읽었어요. 목차 ${cur.secs.length}개 중 ${n}개의 들어갈 자리를 찾았어요. 아래에서 맞는지 확인해 주세요.`}}
+ catch(e){console.error(e);tpl=null;renderTpl();st.textContent='양식 파일을 읽지 못했어요. 한글이나 Word에서 다시 저장한 뒤 넣어 주세요.'}}
+function autoMap(){let prev=-1;const used=new Set();for(const s of cur.secs){const sg=grpOf(s.title)||grpOf(s.guide);let best=-1,bs=0;
+ for(const i of tpl.cands){const p=tpl.paras[i];let sc=simScore(s.title,p.text);if(sg&&p.grp===sg)sc+=.45;if(p.ctx==='table')sc-=.6;if(p.write)sc+=.2;if(/^\s*\d/.test(p.text))sc+=.08;sc+=i>prev?.05:-.1;if(used.has(i))sc-=.5;if(sc>bs){bs=sc;best=i}}
+ tpl.map[s.id]=bs>=.35?best:-1;if(best>=0&&bs>=.35){prev=best;used.add(best)}}}
 function renderTpl(){const v=$('#tplMap');if(!tpl){v.innerHTML='';$('#tplFill').hidden=true;return}$('#tplFill').hidden=false;
- const opt=i=>{const p=tpl.paras[i];return`<option value="${i}">${esc(p.text.slice(0,60))}${p.inTbl?' (표 안)':''}</option>`};
- v.innerHTML=`<p class="small" style="margin:12px 0 6px">${esc(tpl.name)} · 목차마다 글이 들어갈 양식의 제목을 고르세요. 글은 고른 제목 바로 아래에 들어가요.</p>`+cur.secs.map(s=>`<label class="f tplrow"><span>${esc(s.title)}${s.text.trim()?'':' <span class="tag">글 없음</span>'}</span><select data-tm="${s.id}"><option value="-1">(넣지 않음)</option>${tpl.cands.map(opt).join('')}</select></label>`).join('');
+ const opt=i=>{const p=tpl.paras[i];return`<option value="${i}">${esc(p.text.slice(0,60))}${p.ctx==='table'?' (표 안)':''}</option>`};
+ v.innerHTML=`<p class="small" style="margin:12px 0 6px">${esc(tpl.name)} · 목차마다 글이 들어갈 양식의 제목을 고르세요. 글은 그 제목 아래 작성 칸(ㅇ)에 들어가고, 양식의 표는 그대로 남아요.</p>`+cur.secs.map(s=>`<label class="f tplrow"><span>${esc(s.title)}${s.text.trim()?'':' <span class="tag">글 없음</span>'}</span><select data-tm="${s.id}"><option value="-1">(넣지 않음)</option>${tpl.cands.filter(i=>tpl.paras[i].ctx!=='table'||Object.values(tpl.map).includes(i)).map(opt).join('')}</select></label>`).join('');
  v.querySelectorAll('select').forEach(x=>{x.value=String(tpl.map[x.dataset.tm]??-1);x.onchange=()=>{tpl.map[x.dataset.tm]=+x.value}})}
-const isGuide=(p,kind)=>{const t=ownText(p,kind).trim();if(/^[※*]/.test(t))return true;const tb=p.getElementsByTagNameNS(kind==='hwpx'?NS.hp:NS.w,kind==='hwpx'?'tbl':'tbl')[0];if(!tb&&kind==='docx')return false;
- const tcs=tb?tb.getElementsByTagNameNS(kind==='hwpx'?NS.hp:NS.w,'tc'):[];return tcs.length===1&&/^[※*]/.test(tcs[0].textContent.trim())};
 const splitBlank=line=>String(line).split(/(\[[^\]\n]{1,30}\])/).filter(Boolean).map(t=>({t,red:/^\[[^\]]+\]$/.test(t)}));
 const indentLine=l=>/^\s*○/.test(l)?' '+l.trim():/^\s*-/.test(l)?'   '+l.trim():l.trim();
 async function fillTpl(){const st=$('#tplMsg');if(!tpl)return;const useMap=cur.secs.filter(s=>tpl.map[s.id]>=0&&(s.text.trim()||(s.figs||[]).length));if(!useMap.length){st.textContent='채울 목차가 없어요. 위에서 자리를 골라 주세요.';return}
+ const dup=useMap.find((s,i)=>useMap.findIndex(x=>tpl.paras[tpl.map[x.id]].top===tpl.paras[tpl.map[s.id]].top)!==i);
  $('#tplFill').disabled=true;st.textContent='양식에 채우는 중이에요…';
  try{const withFig=$('#tplFig').checked,rmGuide=$('#tplGuide').checked;const figs=[];
   if(withFig)for(const s of useMap)for(const[j,g]of(s.figs||[]).entries()){st.textContent=`그림 ${figs.length+1}개째를 준비하는 중이에요…`;try{const p=await figPNG(g);figs.push({s,g,j,buf:await p.blob.arrayBuffer(),w:p.w,h:p.h})}catch(e){}}
   const out=tpl.kind==='hwpx'?await fillHwpx(useMap,figs,rmGuide):await fillDocx(useMap,figs,rmGuide);
   const r=await saveFile(tpl.name.replace(/\.(hwpx|docx)$/i,'')+'_작성.'+tpl.kind,out);
-  st.textContent=r==='saved'?`저장했어요. ${tpl.kind==='hwpx'?'한글':'Word'}에서 열어 보세요. 목차 ${useMap.length}개${figs.length?`, 그림 ${figs.length}개`:''}를 넣었어요. 빨간 글씨는 채워야 할 빈칸이에요.`:'저장하지 못했어요. 다시 눌러 주세요.';
-  const keep={...tpl.map},f0=tpl.file,msg=st.textContent;await loadTpl(f0);if(tpl){tpl.file=f0;tpl.map=keep;renderTpl()}st.textContent=msg}
+  const msg=r==='saved'?`저장했어요. ${tpl.kind==='hwpx'?'한글':'Word나 한글'}에서 열어 보세요. 목차 ${useMap.length}개${figs.length?`, 그림 ${figs.length}개`:''}를 넣었어요. 빨간 글씨는 채워야 할 빈칸이에요.${dup?' (같은 자리에 둘 이상 넣은 목차가 있어 순서대로 이어 붙였어요)':''}`:'저장하지 못했어요. 다시 눌러 주세요.';
+  const keep={...tpl.map};await loadTpl(tpl.file,true);if(tpl){tpl.map=keep;renderTpl()}st.textContent=msg}
  catch(e){console.error(e);st.textContent='양식에 채우지 못했어요: '+(e&&e.message?e.message:'알 수 없는 오류')}$('#tplFill').disabled=false}
-/* 앵커 다음 위치 찾기 + 안내문 지우기 */
-function anchorAfter(p,kind,rm,stopEls){let last=p,n=p.nextElementSibling;while(n&&n.localName==='p'&&!stopEls.has(n)){if(isGuide(n,kind)){const nx=n.nextElementSibling;if(rm)n.remove();else last=n;n=nx;continue}break}
- if(rm){let x=n;while(x&&!stopEls.has(x)){const nx=x.nextElementSibling;if(x.localName==='p'&&isGuide(x,kind))x.remove();x=nx}}return last}
-async function fillHwpx(secs,figs,rm){const z=tpl.zip,hp=await z.file('Contents/header.xml').async('string'),H=XP(hp);
- const count={};for(const p of tpl.paras){if(!p.text||/^[※*]/.test(p.text))continue;for(const r of kids(p.el,NS.hp,'run')){const c=r.getAttribute('charPrIDRef');count[c]=(count[c]||0)+p.text.length}}
- const charPrs=[...H.getElementsByTagNameNS(NS.hh,'charPr')],cpOk=c=>{const h=+c.getAttribute('height');return h>=900&&h<=1300&&/^#0{6}$/i.test(c.getAttribute('textColor')||'#000000')&&!kids(c,NS.hh,'bold').length&&!kids(c,NS.hh,'italic').length};
- const okIds=charPrs.filter(cpOk).map(c=>c.getAttribute('id')),bodyCP=okIds.sort((a,b)=>(count[b]||0)-(count[a]||0))[0]||'0';
- const pc={};for(const p of tpl.paras)if(p.text.length>15&&kids(p.el,NS.hp,'run').some(r=>r.getAttribute('charPrIDRef')===bodyCP)){const k=p.el.getAttribute('paraPrIDRef');pc[k]=(pc[k]||0)+1}const bodyPP=Object.keys(pc).sort((a,b)=>pc[b]-pc[a])[0]||'0';
- const addProp=(list,item,ln,src,mod)=>{const L=H.getElementsByTagNameNS(NS.hh,list)[0],all=[...L.getElementsByTagNameNS(NS.hh,ln)],base=all.find(x=>x.getAttribute('id')===src)||all[0],c=base.cloneNode(true),id=String(Math.max(...all.map(x=>+x.getAttribute('id')))+1);c.setAttribute('id',id);mod(c);L.appendChild(c);L.setAttribute('itemCnt',String(all.length+1));return id};
- const redCP=addProp('charProperties',0,'charPr',bodyCP,c=>c.setAttribute('textColor','#C4282B'));
- const ctrPP=addProp('paraProperties',0,'paraPr',bodyPP,c=>{const a=kids(c,NS.hh,'align')[0];if(a)a.setAttribute('horizontal','CENTER')});
- const capCP=addProp('charProperties',0,'charPr',bodyCP,c=>{c.setAttribute('height',String(Math.max(900,(+c.getAttribute('height')||1000)-100)))});
+/* 섹션별 삽입 위치 계산: 작성칸(ㅇ)이 있으면 그 자리를 글로 바꾸고, 없으면 안내문 바로 아래 */
+function plan(secs,kind,rm){const tops=new Set(secs.map(s=>tpl.paras[tpl.map[s.id]].top)),out=new Map();
+ for(const s of secs){const top=tpl.paras[tpl.map[s.id]].top;if(out.has(top)){out.get(top).secs.push(s);continue}const sc=scanAfter(top,kind,tops);let before=null,after=top,remove=[];
+  if(sc.mark){const k=sc.ph.indexOf(sc.mark);before=sc.mark;remove=sc.ph.slice(k)}else{if(sc.guides.length)after=sc.guides[sc.guides.length-1];if(sc.ph.length){after=sc.ph[0];remove=sc.ph.slice(1)}}
+  if(rm){remove.push(...sc.guides);if(after&&sc.guides.includes(after))after=top}
+  out.set(top,{secs:[s],top,before,after,remove,tmpl:sc.mark||null})}return[...out.values()]}
+const PPR_ORDER=['pStyle','keepNext','keepLines','pageBreakBefore','framePr','widowControl','numPr','suppressLineNumbers','pBdr','shd','tabs','suppressAutoHyphens','kinsoku','wordWrap','overflowPunct','topLinePunct','autoSpaceDE','autoSpaceDN','bidi','adjustRightInd','snapToGrid','spacing','ind','contextualSpacing','mirrorIndents','suppressOverlap','jc','textDirection','textAlignment','textboxTightWrap','outlineLvl','divId','cnfStyle','rPr','sectPr','pPrChange'];
+const RPR_ORDER=['rStyle','rFonts','b','bCs','i','iCs','caps','smallCaps','strike','dstrike','outline','shadow','emboss','imprint','noProof','snapToGrid','vanish','webHidden','color','spacing','w','kern','position','sz','szCs','highlight','u','effect','bdr','shd','fitText','vertAlign','rtl','cs','em','lang','eastAsianLayout','specVanish','oMath'];
+function putOrdered(parent,el,order){for(const c of kids(parent,NS.w,el.localName))c.remove();const k=order.indexOf(el.localName);const nx=[...parent.children].find(c=>order.indexOf(c.localName)>k);parent.insertBefore(el,nx||null)}
+async function fillDocx(secs,figs,rm){const z=tpl.zip,doc=tpl.docs[0].doc,W=NS.w;const E=(q,attrs={},ch=[])=>{const e=doc.createElementNS(W,q);for(const k in attrs)e.setAttributeNS(W,'w:'+k,String(attrs[k]));for(const c of ch)e.appendChild(c);return e};
+ const body=doc.getElementsByTagNameNS(W,'body')[0],sp=kids(body,W,'sectPr')[0];let textW=9000;if(sp){const pg=kids(sp,W,'pgSz')[0],mg=kids(sp,W,'pgMar')[0];if(pg&&mg){const w=+pg.getAttributeNS(W,'w')-(+mg.getAttributeNS(W,'left')||0)-(+mg.getAttributeNS(W,'right')||0);if(w>3000)textW=w}}
+ const globalMark=[...body.children].find(p=>isPlain(p,'docx')&&/^\s*(ㅇ|○|◦)\s*$/.test(textOf(p)));
+ const relsP='word/_rels/document.xml.rels',rels=XP(await z.file(relsP).async('string')),RN=rels.documentElement.namespaceURI;
+ const ct=XP(await z.file('[Content_Types].xml').async('string')),CN=ct.documentElement.namespaceURI;if(figs.length&&![...ct.documentElement.children].some(x=>x.localName==='Default'&&/^png$/i.test(x.getAttribute('Extension')))){const d=ct.createElementNS(CN,'Default');d.setAttribute('Extension','png');d.setAttribute('ContentType','image/png');ct.documentElement.insertBefore(d,ct.documentElement.firstChild)}
+ const rid=new Map();let k=1;const ids=new Set([...rels.documentElement.children].map(x=>x.getAttribute('Id')));for(const f of figs){while(ids.has('rIdFit'+k)||z.file(`word/media/fit${k}.png`))k++;const id='rIdFit'+k;ids.add(id);z.file(`word/media/fit${k}.png`,f.buf);const r=rels.createElementNS(RN,'Relationship');r.setAttribute('Id',id);r.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');r.setAttribute('Target',`media/fit${k}.png`);rels.documentElement.appendChild(r);rid.set(f,id)}
+ let pid=9000;for(const e of doc.getElementsByTagNameNS('*','docPr'))pid=Math.max(pid,+e.getAttribute('id')||0);
+ const DRW=f=>{const cx=Math.round(Math.min(textW*.98,9360)*635),cy=Math.round(f.h*cx/f.w);pid++;
+  const x=`<w:r xmlns:w="${W}"><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${pid}" name="fit${pid}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid.get(f)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+  return doc.importNode(XP(x).documentElement,true)};
+ for(const pl of plan(secs,'docx',rm)){const tm=pl.tmpl||globalMark,tPPr=tm&&kids(tm,W,'pPr')[0],tR=tm&&[...tm.getElementsByTagNameNS(W,'r')].find(r=>kids(r,W,'rPr').length),tRPr=tR&&kids(tR,W,'rPr')[0];
+  const pPr=(ctr)=>{const p=tPPr?tPPr.cloneNode(true):E('w:pPr');for(const c of[...p.children])if(/^(sectPr|pPrChange|numPr|framePr)$/.test(c.localName))c.remove();if(ctr){for(const c of kids(p,W,'ind'))c.remove();putOrdered(p,E('w:jc',{val:'center'}),PPR_ORDER)}return p};
+  const RUN=(text,o={})=>{const rp=tRPr?tRPr.cloneNode(true):E('w:rPr');if(o.b)putOrdered(rp,E('w:b'),RPR_ORDER);if(o.red)putOrdered(rp,E('w:color',{val:'C4282B'}),RPR_ORDER);const t=E('w:t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=text;return E('w:r',{},[rp,t])};
+  const nodes=[];for(const s of pl.secs){for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;const L=indentLine(line),hb=/^□/.test(L);nodes.push(E('w:p',{},[pPr(),...splitBlank(L).map(x=>RUN(x.t,{red:x.red,b:hb}))]))}
+   for(const f of figs.filter(f=>f.s===s)){nodes.push(E('w:p',{},[pPr(1),DRW(f)]));nodes.push(E('w:p',{},[pPr(1),RUN(`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`,{b:1})]))}}
+  nodes.push(E('w:p',{},[pPr()]));
+  if(pl.before)for(const n of nodes)pl.before.before(n);else{let at=pl.after;for(const n of nodes){at.after(n);at=n}}
+  for(const r of pl.remove)r.remove()}
+ z.file('word/document.xml',XS(doc));z.file(relsP,XS(rels));z.file('[Content_Types].xml',XS(ct));
+ return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
+async function fillHwpx(secs,figs,rm){const z=tpl.zip,H=XP(await z.file('Contents/header.xml').async('string'));
+ const addProp=(list,ln,src,mod)=>{const L=H.getElementsByTagNameNS(NS.hh,list)[0],all=[...L.getElementsByTagNameNS(NS.hh,ln)],base=all.find(x=>x.getAttribute('id')===String(src))||all[0],c=base.cloneNode(true),id=String(Math.max(...all.map(x=>+x.getAttribute('id')))+1);c.setAttribute('id',id);mod(c);L.appendChild(c);L.setAttribute('itemCnt',String(all.length+1));return id};
+ const cache={};const derived=(kind,src,fn)=>{const k=kind+src;return cache[k]||(cache[k]=fn())};
  let pageW=42520;const pp=tpl.docs[0].doc.getElementsByTagNameNS(NS.hp,'pagePr')[0];if(pp){const m=kids(pp,NS.hp,'margin')[0];const w=+pp.getAttribute('width')-(m?+m.getAttribute('left')+ +m.getAttribute('right'):17008);if(w>10000)pageW=Math.min(48000,Math.round(w*.96))}
  const rid=()=>String(Math.floor(1e9+Math.random()*1e9));
- const E=(doc,q,attrs={},ch=[])=>{const[px,ln]=q.split(':'),e=doc.createElementNS(NS[px],q);for(const k in attrs)e.setAttribute(k,String(attrs[k]));for(const c of ch)e.appendChild(c);return e};
- const P=(doc,pp,runs)=>E(doc,'hp:p',{id:rid(),paraPrIDRef:pp,styleIDRef:'0',pageBreak:'0',columnBreak:'0',merged:'0'},runs);
- const RUN=(doc,cp,text)=>{const t=E(doc,'hp:t');t.textContent=text;return E(doc,'hp:run',{charPrIDRef:cp},[t])};
- // 그림 등록
+ const E=(doc,q,attrs={},ch=[])=>{const[px]=q.split(':'),e=doc.createElementNS(NS[px],q);for(const k in attrs)e.setAttribute(k,String(attrs[k]));for(const c of ch)e.appendChild(c);return e};
  const man=XP(await z.file('Contents/content.hpf').async('string')),OPF=man.documentElement.namespaceURI,mf=man.getElementsByTagNameNS(OPF,'manifest')[0];
  let bdl=H.getElementsByTagNameNS(NS.hh,'binDataList')[0];if(!bdl&&figs.length){const rl=H.getElementsByTagNameNS(NS.hh,'refList')[0];bdl=E(H,'hh:binDataList',{itemCnt:'0'});rl.appendChild(bdl)}
  const used=new Set([...mf.children].map(x=>x.getAttribute('id')));let bn=1;const figItem=new Map();
  for(const f of figs){let id;do{id='FIT'+String(bn++).padStart(4,'0')}while(used.has(id)||z.file(`BinData/${id}.png`));used.add(id);z.file(`BinData/${id}.png`,f.buf);
   const it=man.createElementNS(OPF,mf.children[0]?mf.children[0].tagName:'opf:item');it.setAttribute('id',id);it.setAttribute('href',`BinData/${id}.png`);it.setAttribute('media-type','image/png');it.setAttribute('isEmbeded','1');mf.appendChild(it);
-  const items=bdl.getElementsByTagNameNS(NS.hh,'binItem');bdl.appendChild(E(H,'hh:binItem',{id:String(items.length?Math.max(...[...items].map(x=>+x.getAttribute('id')||0))+1:0),Type:'Embedding',BinData:`${id}.png`,Format:'png'}));bdl.setAttribute('itemCnt',String(bdl.getElementsByTagNameNS(NS.hh,'binItem').length));figItem.set(f,id)}
- const PIC=(doc,f)=>{const W=pageW,Hh=Math.round(f.h*W/f.w),id=rid(),m='1',z0={e1:'1',e2:'0',e3:'0',e4:'0',e5:'1',e6:'0'};
+  const items=[...bdl.getElementsByTagNameNS(NS.hh,'binItem')];bdl.appendChild(E(H,'hh:binItem',{id:String(items.length?Math.max(...items.map(x=>+x.getAttribute('id')||0))+1:0),Type:'Embedding',BinData:`${id}.png`,Format:'png'}));bdl.setAttribute('itemCnt',String(items.length+1));figItem.set(f,id)}
+ const PIC=(doc,f)=>{const W=pageW,Hh=Math.round(f.h*W/f.w),id=rid(),z0={e1:'1',e2:'0',e3:'0',e4:'0',e5:'1',e6:'0'};
   return E(doc,'hp:pic',{id,zOrder:'0',numberingType:'PICTURE',textWrap:'TOP_AND_BOTTOM',textFlow:'BOTH_SIDES',lock:'0',dropcapstyle:'None',href:'',groupLevel:'0',instid:id,reverse:'0'},[
-   E(doc,'hp:offset',{x:0,y:0}),E(doc,'hp:orgSz',{width:W,height:Hh}),E(doc,'hp:curSz',{width:W,height:Hh}),E(doc,'hp:flip',{horizontal:0,vertical:0}),E(doc,'hp:rotationInfo',{angle:0,centerX:Math.round(W/2),centerY:Math.round(Hh/2),rotateimage:m}),
+   E(doc,'hp:offset',{x:0,y:0}),E(doc,'hp:orgSz',{width:W,height:Hh}),E(doc,'hp:curSz',{width:W,height:Hh}),E(doc,'hp:flip',{horizontal:0,vertical:0}),E(doc,'hp:rotationInfo',{angle:0,centerX:Math.round(W/2),centerY:Math.round(Hh/2),rotateimage:1}),
    E(doc,'hp:renderingInfo',{},[E(doc,'hc:transMatrix',z0),E(doc,'hc:scaMatrix',z0),E(doc,'hc:rotMatrix',z0)]),
    E(doc,'hp:imgRect',{},[E(doc,'hc:pt0',{x:0,y:0}),E(doc,'hc:pt1',{x:W,y:0}),E(doc,'hc:pt2',{x:W,y:Hh}),E(doc,'hc:pt3',{x:0,y:Hh})]),
    E(doc,'hp:imgClip',{left:0,right:W,top:0,bottom:Hh}),E(doc,'hp:inMargin',{left:0,right:0,top:0,bottom:0}),E(doc,'hp:imgDim',{dimwidth:W,dimheight:Hh}),
@@ -700,30 +736,21 @@ async function fillHwpx(secs,figs,rm){const z=tpl.zip,hp=await z.file('Contents/
    E(doc,'hp:sz',{width:W,widthRelTo:'ABSOLUTE',height:Hh,heightRelTo:'ABSOLUTE',protect:0}),
    E(doc,'hp:pos',{treatAsChar:1,affectLSpacing:0,flowWithText:1,allowOverlap:0,holdAnchorAndSO:0,vertRelTo:'PARA',horzRelTo:'COLUMN',vertAlign:'TOP',horzAlign:'CENTER',vertOffset:0,horzOffset:0}),
    E(doc,'hp:outMargin',{left:0,right:0,top:0,bottom:0}),E(doc,'hp:shapeComment')])};
- const anchors=new Set(secs.map(s=>tpl.paras[tpl.map[s.id]].el));
- for(const s of secs){const hd=tpl.paras[tpl.map[s.id]],doc=hd.doc.doc;let at=anchorAfter(hd.el,'hwpx',rm,anchors);const ins=n=>{at.after(n);at=n};
-  for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;ins(P(doc,bodyPP,splitBlank(indentLine(line)).map(x=>RUN(doc,x.red?redCP:bodyCP,x.t))))}
-  for(const f of figs.filter(f=>f.s===s)){ins(P(doc,ctrPP,[E(doc,'hp:run',{charPrIDRef:bodyCP},[PIC(doc,f),E(doc,'hp:t')])]));ins(P(doc,ctrPP,[RUN(doc,capCP,`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`)]))}}
+ const globalMark=tpl.paras.find(p=>p.ctx==='body'&&/^\s*(ㅇ|○|◦)\s*$/.test(p.text)&&isPlain(p.el,'hwpx'));
+ for(const pl of plan(secs,'hwpx',rm)){const doc=pl.top.ownerDocument,tm=pl.tmpl||(globalMark&&globalMark.el);
+  const ppId=tm?tm.getAttribute('paraPrIDRef'):'0',stId=tm?tm.getAttribute('styleIDRef')||'0':'0',r0=tm&&kids(tm,NS.hp,'run')[0],cpId=r0?r0.getAttribute('charPrIDRef'):'0';
+  const redCP=derived('r',cpId,()=>addProp('charProperties','charPr',cpId,c=>c.setAttribute('textColor','#C4282B'))),ctrPP=derived('c',ppId,()=>addProp('paraProperties','paraPr',ppId,c=>{const a=kids(c,NS.hh,'align')[0];if(a)a.setAttribute('horizontal','CENTER');for(const m of c.getElementsByTagNameNS(NS.hc,'left'))m.setAttribute('value','0');for(const m of c.getElementsByTagNameNS(NS.hc,'intent'))m.setAttribute('value','0')}));
+  const P=(pp,runs)=>E(doc,'hp:p',{id:rid(),paraPrIDRef:pp,styleIDRef:stId,pageBreak:'0',columnBreak:'0',merged:'0'},runs);
+  const RUN=(cp,text)=>{const t=E(doc,'hp:t');t.textContent=text;return E(doc,'hp:run',{charPrIDRef:cp},[t])};
+  const nodes=[];for(const s of pl.secs){for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;nodes.push(P(ppId,splitBlank(indentLine(line)).map(x=>RUN(x.red?redCP:cpId,x.t))))}
+   for(const f of figs.filter(f=>f.s===s)){nodes.push(P(ctrPP,[E(doc,'hp:run',{charPrIDRef:cpId},[PIC(doc,f),E(doc,'hp:t')])]));nodes.push(P(ctrPP,[RUN(cpId,`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`)]))}}
+  nodes.push(P(ppId,[RUN(cpId,'')]));
+  if(pl.before)for(const n of nodes)pl.before.before(n);else{let at=pl.after;for(const n of nodes){at.after(n);at=n}}
+  for(const r of pl.remove)r.remove()}
  z.file('Contents/header.xml',XS(H));z.file('Contents/content.hpf',XS(man));for(const d of tpl.docs)z.file(d.path,XS(d.doc));
  const mt=await z.file('mimetype').async('string');z.file('mimetype',mt,{compression:'STORE'});
  return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/hwp+zip'})}
-async function fillDocx(secs,figs,rm){const z=tpl.zip,doc=tpl.docs[0].doc,W=NS.w;
- const E=(q,attrs={},ch=[])=>{const e=doc.createElementNS(W,q);for(const k in attrs)e.setAttributeNS(W,'w:'+k,String(attrs[k]));for(const c of ch)e.appendChild(c);return e};
- const RUN=(text,red,sz)=>{const t=E('w:t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=text;const pr=[];if(sz)pr.push(E('w:b'));if(red)pr.push(E('w:color',{val:'C4282B'}));if(sz)pr.push(E('w:sz',{val:sz}));return E('w:r',{},[...(pr.length?[E('w:rPr',{},pr)]:[]),t])};
- const P=(runs,ctr)=>E('w:p',{},[...(ctr?[E('w:pPr',{},[E('w:jc',{val:'center'})])]:[]),...runs]);
- const relsP='word/_rels/document.xml.rels',rels=XP(await z.file(relsP).async('string')),RN=rels.documentElement.namespaceURI;
- const ct=XP(await z.file('[Content_Types].xml').async('string')),CN=ct.documentElement.namespaceURI;if(figs.length&&![...ct.documentElement.children].some(x=>x.localName==='Default'&&/^png$/i.test(x.getAttribute('Extension')))){const d=ct.createElementNS(CN,'Default');d.setAttribute('Extension','png');d.setAttribute('ContentType','image/png');ct.documentElement.insertBefore(d,ct.documentElement.firstChild)}
- const rid=new Map();let k=1;for(const f of figs){let id;do{id='rIdFit'+k++}while([...rels.documentElement.children].some(x=>x.getAttribute('Id')===id));z.file(`word/media/fit${k}.png`,f.buf);const r=rels.createElementNS(RN,'Relationship');r.setAttribute('Id',id);r.setAttribute('Type','http://schemas.openxmlformats.org/officeDocument/2006/relationships/image');r.setAttribute('Target',`media/fit${k}.png`);rels.documentElement.appendChild(r);rid.set(f,id)}
- let pid=9000;const DRW=f=>{const cx=5400000,cy=Math.round(f.h*cx/f.w);pid++;
-  const x=`<w:r xmlns:w="${W}"><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${pid}" name="그림 ${pid}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${pid}" name="fit${pid}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${rid.get(f)}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-  return doc.importNode(XP(x).documentElement,true)};
- const anchors=new Set(secs.map(s=>tpl.paras[tpl.map[s.id]].el));
- for(const s of secs){let at=anchorAfter(tpl.paras[tpl.map[s.id]].el,'docx',rm,anchors);const ins=n=>{at.after(n);at=n};
-  for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;ins(P(splitBlank(indentLine(line)).map(x=>RUN(x.t,x.red))))}
-  for(const f of figs.filter(f=>f.s===s)){ins(P([DRW(f)],1));ins(P([RUN(`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`,0,20)],1))}}
- z.file('word/document.xml',XS(doc));z.file(relsP,XS(rels));z.file('[Content_Types].xml',XS(ct));
- return z.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})}
-$('#tplFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;await loadTpl(f);if(tpl)tpl.file=f};
+$('#tplFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await loadTpl(f)};
 $('#tplFill').onclick=fillTpl;
 
 function renderAll(){renderProj();fillProfile();renderAnn();renderElig();renderSecs();renderReview();renderDocs();showFiles();if(tpl){autoMap();renderTpl()}}
