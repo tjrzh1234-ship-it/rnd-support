@@ -81,6 +81,8 @@ ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .fig .fimg{background:#fff;border-radius:6px;overflow:hidden}.fig img{display:block;width:100%;height:auto}
 .fig figcaption{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}.fig figcaption .num{white-space:nowrap;color:var(--mut)}
 .fig .row{margin-top:8px}.fig .row button{min-height:36px;font-size:14px;padding:0 12px}.fixrow input{flex:1;min-width:200px;min-height:36px;font-size:14px}
+.anc{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--mut)}.anc input{flex:1;min-height:34px;font-size:13px}.anc span{white-space:nowrap;font-size:13px}
+.evl{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}.evl p{margin:4px 0 6px}.evi{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:13.5px}.evi span{flex:1;min-width:200px}.evi button,.evi .mini{min-height:32px;font-size:13px;padding:0 10px;border:1px solid var(--line);border-radius:8px;display:inline-flex;align-items:center;cursor:pointer}
 .figbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.figbar input[type=text]{flex:1;min-width:220px}
 .upbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);cursor:pointer;font-size:15px}.upbtn:hover{border-color:var(--ink)}
 .tplrow{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:center;margin-top:8px;color:var(--ink)}@media(max-width:640px){.tplrow{grid-template-columns:minmax(0,1fr)}}
@@ -367,21 +369,27 @@ function renderSecs(){const v=$('#secView');$$('#styleSeg button').forEach(b=>b.
  <div class="meta"><span class="num" data-meta>${metaTxt(s.text)}</span><span></span></div>
  <div class="row" style="margin-top:8px"><button class="primary" data-act="write">${s.text?'다시 쓰기':'AI로 쓰기'}</button><button data-act="short">더 짧게</button><button data-act="detail">숫자·근거 보강</button><button data-act="plain">쉬운 말로</button><button data-act="copy">복사</button></div>
  <p class="status" data-st aria-live="polite"></p>
- <div class="figs"><h5>그림·사진</h5><div class="figbar"><input type="text" data-freq placeholder="원하는 그림 (선택): 예) 추진 일정표, 경쟁사 비교표, 사업비 원그래프" aria-label="원하는 그림"><button class="primary" data-act="figai">AI로 그림 만들기</button><label class="upbtn">사진·캡처 넣기<input type="file" accept="image/*" multiple data-fup hidden></label></div>
+ <div class="figs"><h5>그림·사진</h5><div class="figbar"><input type="text" data-freq placeholder="원하는 그림 (선택): 예) 추진 일정표, 경쟁사 비교표, 사업비 원그래프" aria-label="원하는 그림"><button class="primary" data-act="figai">AI로 그림 만들기</button><button data-act="figsrc" title="본문의 보도·통계·실태조사 근거를 카드로 만들고 캡처를 넣어요">출처 카드 만들기</button><label class="upbtn">사진·캡처 넣기<input type="file" accept="image/*" multiple data-fup hidden></label></div>
  <p class="status" data-fst aria-live="polite"></p><div data-figs></div></div></article>`).join('')+`<div class="row"><button class="primary" data-go="4">다음: 모의 심사</button></div>`;
  cur.secs.forEach(x=>{const a=v.querySelector(`.sec[data-id="${x.id}"]`);if(a)renderFigs(x,a)})}
 const metaTxt=t=>{const n=String(t||'').replace(/\s/g,'').length,b=blanks(t);return`공백 빼고 ${n.toLocaleString()}자`+(b?` · 채워야 할 빈칸 ${b}개`:'')};
 $('#secView').addEventListener('input',e=>{const a=e.target.closest('.sec');if(!a)return;const s=cur.secs.find(x=>x.id===a.dataset.id);
- if(s&&e.target.dataset.fk){const g=(s.figs||[]).find(x=>x.id===e.target.closest('.fig').dataset.g);if(g){g.cap=e.target.value;save()}return}const k=e.target.dataset.k;if(!s||!k)return;s[k]=e.target.value;if(k==='text')a.querySelector('[data-meta]').textContent=metaTxt(s.text);save()});
-$('#secView').addEventListener('change',e=>{if(!e.target.matches('[data-fup]'))return;const a=e.target.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)addPhotos(s,a,[...e.target.files]);e.target.value=''});
+ if(s&&e.target.dataset.fk){const g=(s.figs||[]).find(x=>x.id===e.target.closest('.fig').dataset.g);if(g){g[e.target.dataset.fk]=e.target.value;save()}return}const k=e.target.dataset.k;if(!s||!k)return;s[k]=e.target.value;if(k==='text')a.querySelector('[data-meta]').textContent=metaTxt(s.text);save()});
+$('#secView').addEventListener('change',e=>{if(e.target.matches('[data-capf]')){const a=e.target.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id),g=s&&(s.figs||[]).find(x=>x.id===e.target.closest('.fig').dataset.g),f=e.target.files[0];e.target.value='';if(g&&f)addCap(s,a,g,+e.target.dataset.capf,f);return}
+ if(e.target.matches('[data-fk="after"]')){const a=e.target.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)renderFigs(s,a);return}
+ if(!e.target.matches('[data-fup]'))return;const a=e.target.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)addPhotos(s,a,[...e.target.files]);e.target.value=''});
 $('#secView').addEventListener('click',async e=>{const fb=e.target.closest('[data-fa]');if(fb){const a=fb.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id),fe=fb.closest('.fig'),F=s.figs||[],i=F.findIndex(x=>x.id===fe.dataset.g),g=F[i],st=a.querySelector('[data-fst]');if(!g)return;const k=fb.dataset.fa;
   if(k==='up'||k==='down'){const j=k==='up'?i-1:i+1;[F[i],F[j]]=[F[j],F[i]];save();renderSecs();return}
   if(k==='del'){if(fb.dataset.arm!=='1'){fb.dataset.arm='1';fb.textContent='한 번 더 누르면 지워져요';setTimeout(()=>{fb.dataset.arm='';fb.textContent='지우기'},3000);return}F.splice(i,1);if(g.kind==='photo')IDB.op('delete',g.id).catch(()=>{});save();renderSecs();return}
+  if(k==='cappaste'){const kk=+fb.dataset.k;try{if(navigator.clipboard&&navigator.clipboard.read){const its=await navigator.clipboard.read();for(const it of its){const ty=it.types.find(t=>t.startsWith('image/'));if(ty){await addCap(s,a,g,kk,await it.getType(ty));return}}st.textContent='클립보드에 이미지가 없어요. 먼저 캡처(Win+Shift+S)한 뒤 눌러 주세요.';return}}catch(x){}
+   pendingCap={s,a,g,k:kk};st.textContent='이제 Ctrl+V를 눌러 캡처를 붙여 넣으세요.';return}
+  if(k==='capdel'){const x=arr(g.spec.items)[+fb.dataset.k];if(x&&x.cap){IDB.op('delete',x.cap.id).catch(()=>{});delete x.cap;save();renderFigs(s,a)}return}
   if(k==='fix'){fb.disabled=true;await fixFig(s,a,g,fe.querySelector('[data-fix]').value.trim(),fe);fb.disabled=false;renderSecs();return}
   try{const p=await figPNG(g);if(k==='png'){const r=await saveFile(`그림${figNo(s,i)}_${(g.cap||'그림').replace(/[\\/:*?"<>|]/g,'').slice(0,30)}.png`,p.blob);st.textContent=r==='saved'?'PNG로 저장했어요.':'저장하지 못했어요.'}
    else{await navigator.clipboard.write([new ClipboardItem({'image/png':p.blob})]);st.textContent='이미지를 복사했어요. 한글 문서에서 Ctrl+V로 붙여 넣으세요.'}}
   catch(x){st.textContent=k==='copy'?'이 화면에서는 이미지 복사가 막혀 있어요. "PNG 저장"을 눌러 주세요.':'그림을 만들지 못했어요.'}return}
- const b=e.target.closest('[data-act]');if(b&&b.dataset.act==='figai'){const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)await makeFigs(s,a,a.querySelector('[data-freq]').value.trim());return}if(!b)return;const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(!s)return;const act=b.dataset.act;
+ const b=e.target.closest('[data-act]');if(b&&b.dataset.act==='figsrc'){const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)await makeSrc(s,a);return}
+ if(b&&b.dataset.act==='figai'){const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(s)await makeFigs(s,a,a.querySelector('[data-freq]').value.trim());return}if(!b)return;const a=b.closest('.sec'),s=cur.secs.find(x=>x.id===a.dataset.id);if(!s)return;const act=b.dataset.act;
  if(act==='copy'){try{await navigator.clipboard.writeText(s.text||'');toast('복사했어요')}catch(x){toast('복사가 안 돼요. 글을 직접 선택해 복사해 주세요')}return}
  if(act!=='write'&&!s.text.trim()){a.querySelector('[data-st]').textContent='먼저 내용을 쓰거나 AI로 쓰기를 눌러 주세요.';return}
  await writeSec(s,act,a)});
@@ -412,7 +420,7 @@ async function writeSec(s,act,a){const st=a?a.querySelector('[data-st]'):$('#wrS
  const btns=a?[...a.querySelectorAll('button')]:[];btns.forEach(b=>b.disabled=true);const pr=prog(st);
  try{let t=await askAI(secPrompt(s,act),[],{prog:pr,max:6000});t=t.replace(/^```[a-z]*\n?|```$/g,'').trim();pr.stop();s.text=t;cur.review=null;save();
   if(a){a.querySelector('textarea').value=t;a.querySelector('[data-meta]').textContent=metaTxt(t);a.querySelector('[data-act="write"]').textContent='다시 쓰기';st.textContent=blanks(t)?`다 썼어요. 빨간 빈칸 [ ] ${blanks(t)}개를 실제 값으로 채워 주세요.`:'다 썼어요.'}
-  if(a&&act==='write'&&$('#autoFig').checked&&!(s.figs||[]).length){pr.stop();await makeFigs(s,a,'')}return true}
+  if(a&&act==='write'&&$('#autoFig').checked&&!(s.figs||[]).length){pr.stop();await makeFigs(s,a,'');if(/보도|통계|조사|보고서|\(\S+,\s*20\d\d/.test(s.text))await makeSrc(s,a)}return true}
  catch(e){pr.stop();st.textContent=aiErr(e);return false}finally{btns.forEach(b=>b.disabled=false)}}
 $('#writeAll').onclick=async()=>{if(!cur.an){$('#wrStatus').textContent='먼저 공고문을 분석해 주세요.';return}const todo=cur.secs.filter(s=>!s.text.trim());if(!todo.length){$('#wrStatus').textContent='빈 목차가 없어요. 고칠 목차는 각각 "다시 쓰기"를 눌러 주세요.';return}
  $('#writeAll').disabled=true;let i=0;for(const s of todo){i++;$('#wrStatus').textContent=`${todo.length}개 중 ${i}번째 목차를 쓰는 중: ${s.title}`;const a=$(`.sec[data-id="${s.id}"]`);if(!(await writeSec(s,'write',a)))break}
@@ -503,9 +511,33 @@ layers(f){const cl=arr(f.columns).slice(0,5),n=cl.length||1,gap=40,cw=(FW-2*FP-g
   for(const b of P[i]){const h=b.n.length*23+b.d.length*21+24;s+=R(x+12,yy,cw-24,h,{s:b.pl?C.org:core?C.blue:C.mid,d:b.pl,r:8,sw:1.6})+L(x+24,yy+26,b.n,17,23,{b:1,f:b.pl?C.org:C.navy})+L(x+24,yy+26+b.n.length*23,b.d,15,21,{f:C.mut});yy+=h+10}
   if(i<n-1)s+=AR(x+cw+5,y+ch/2,gap-10,C.mid)});return{s,h:y+ch}}};
 FR.process=FR.flow;
+/* 출처 카드: 큰 숫자 + 출처 + (있으면) 출처 화면 캡처 */
+let FIG_PREVIEW=false;const capCache={};
+const capOf=x=>x&&x.cap&&capCache[x.cap.id]?{url:capCache[x.cap.id],w:x.cap.w,h:x.cap.h}:null;
+FR.evidence=f=>{const it=arr(f.items).slice(0,4),hasCap=it.some(x=>x&&x.cap),per=hasCap?Math.min(2,it.length||1):Math.min(4,it.length||1),gap=20,cw=(FW-2*FP-gap*(per-1))/per;let s='',y=FP;
+ const KC={보도:C.blue,통계:C.navy,실태조사:C.org,보고서:'#7f7f7f',공고:'#548235'};
+ for(let r=0;r<it.length;r+=per){const row=it.slice(r,r+per);
+  const imgH=hasCap?Math.min(340,Math.max(140,...row.map(x=>x&&x.cap?(cw-28)*x.cap.h/x.cap.w:0))):0;
+  const Ls=row.map(x=>wrap(x.label,19,cw-40)),Ss=row.map(x=>{const k=x.kind||'자료',bw=tw(k,15,1)+20;return wrap([x.source,x.date].filter(Boolean).join(' · '),17,cw-60-bw)}),Ds=row.map(x=>wrap(x.doc?`「${x.doc}」`:'',16,cw-40,0,2));
+  const mL=Math.max(...Ls.map(l=>l.length)),mS=Math.max(...Ss.map(l=>l.length),1),mD=Math.max(...Ds.map(l=>l.length));
+  const h=(imgH?imgH+28:0)+18+58+mL*27+10+Math.max(26,mS*24)+8+mD*23+18;
+  row.forEach((x,i)=>{const cx=FP+i*(cw+gap);s+=R(cx,y,cw,h,{s:C.line,r:10,sw:1.5});let yy=y;
+   if(imgH){const c=capOf(x);s+=`<rect x="${cx+14}" y="${y+14}" width="${cw-28}" height="${imgH}" fill="#f4f4f4"/>`;
+    if(c){let iw=cw-28,ih=iw*c.h/c.w;if(ih>imgH){ih=imgH;iw=ih*c.w/c.h}const ix=cx+(cw-iw)/2,iy=y+14+(imgH-ih)/2;s+=`<image x="${ix}" y="${iy}" width="${iw}" height="${ih}" preserveAspectRatio="xMidYMid meet" href="${c.url}" xlink:href="${c.url}"/><rect x="${ix}" y="${iy}" width="${iw}" height="${ih}" fill="none" stroke="#bfbfbf" stroke-width="1"/>`}
+    else if(FIG_PREVIEW&&!x.cap)s+=L(cx+cw/2,y+14+imgH/2,['출처 화면 캡처를','넣어 주세요'],17,26,{a:'middle',f:'#a6a6a6'});
+    else if(!x.cap)s+=L(cx+cw/2,y+14+imgH/2+8,wrap([x.source,x.doc?`「${x.doc}」`:''].filter(Boolean).join(' '),20,cw-60,1,3),20,28,{b:1,a:'middle',f:'#8c8c8c'});
+    else if(x.cap)s+=T(cx+cw/2,y+14+imgH/2,'캡처 불러오는 중…',16,{a:'middle',f:'#a6a6a6'});
+    yy+=imgH+28}
+   yy+=18;let vz=42;const V=String(x.value??''),U=String(x.unit??'');while(vz>22&&tw(V,vz,1)+tw(U,vz/2,1)>cw-40)vz-=2;
+   s+=`<text x="${cx+20}" y="${yy+44}" font-size="${vz}" font-weight="700" fill="${C.navy}">${X(V)}<tspan font-size="${Math.round(vz/2)}">${X(U)}</tspan></text>`;yy+=58;
+   s+=L(cx+20,yy+18,Ls[i],19,27,{f:C.ink});yy+=mL*27+10;
+   const k=x.kind||'자료',bw=tw(k,15,1)+20,kc=KC[k]||C.gray;s+=R(cx+20,yy,bw,26,{f:kc,r:13})+T(cx+20+bw/2,yy+19,k,15,{b:1,f:'#fff',a:'middle'})+L(cx+30+bw,yy+19,Ss[i],17,24,{f:C.mut});yy+=Math.max(26,mS*24)+8;
+   s+=L(cx+20,yy+16,Ds[i],16,23,{f:C.mut})});
+  y+=h+gap}
+ return{s,h:y-gap}};
 function figSVG(f){const fn=FR[f&&f.type]||FR.flow;let r;try{r=fn(f||{})}catch(e){r={s:T(FW/2,80,'이 그림을 그리지 못했어요. 다시 만들어 주세요.',22,{a:'middle',f:C.org}),h:120}}let h=r.h,s=r.s;
  if(f&&f.source){const ls=wrap('출처: '+f.source,14,FW-2*FP);s+=`<line x1="${FP}" y1="${h+18}" x2="${FW-FP}" y2="${h+18}" stroke="${C.line}"/>`+L(FP,h+40,ls,14,20,{f:C.mut});h+=30+ls.length*20}h=Math.ceil(h+FP);
- return{svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${h}" viewBox="0 0 ${FW} ${h}" style="font-family:${FIG_FONT}"><rect width="100%" height="100%" fill="#fff"/>${s}</svg>`,w:FW,h}}
+ return{svg:`<svg xmlns="http://www.w3.org/2000/svg" width="${FW}" height="${h}" viewBox="0 0 ${FW} ${h}" xmlns:xlink="http://www.w3.org/1999/xlink" style="font-family:${FIG_FONT}"><rect width="100%" height="100%" fill="#fff"/>${s}</svg>`,w:FW,h}}
 const svgURL=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 async function toPNG(src,w,h,k=2){const im=await loadImg(src),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/png'))}
@@ -514,14 +546,33 @@ const IDB={p:null,open(){return this.p||(this.p=new Promise((ok,no)=>{const r=in
  async op(m,...a){const d=await this.open();return new Promise((ok,no)=>{const t=d.transaction('img',m==='get'?'readonly':'readwrite'),q=t.objectStore('img')[m](...a);t.oncomplete=()=>ok(q.result);t.onerror=()=>no(t.error)})}};
 const imgCache={};
 async function photoURL(g){if(imgCache[g.id])return imgCache[g.id];if(g.data)return imgCache[g.id]=g.data;try{const b=await IDB.op('get',g.id);if(b)return imgCache[g.id]=URL.createObjectURL(b)}catch(e){}return''}
-async function figPNG(g){if(g.kind==='photo'){const u=await photoURL(g);if(!u)throw new Error('사진을 찾지 못했어요');const b=await toPNG(u,g.w,g.h,1);return{blob:b,w:g.w,h:g.h}}const r=figSVG(g.spec);return{blob:await toPNG(svgURL(r.svg),r.w,r.h,2),w:r.w,h:r.h}}
-const figNo=(s,i)=>{let n=0;for(const x of cur.secs){if(x===s)return n+i+1;n+=(x.figs||[]).length}return i+1};
-function renderFigs(s,a){const box=a.querySelector('[data-figs]');if(!box)return;const F=s.figs||(s.figs=[]);
- box.innerHTML=F.map((g,i)=>`<figure class="fig" data-g="${g.id}"><div class="fimg"><img alt="${esc(g.cap||'그림')}" ${g.kind==='photo'?'data-photo':`src="${esc(svgURL(figSVG(g.spec).svg))}"`}></div>
-  <figcaption><span class="num">&lt;그림 ${figNo(s,i)}&gt;</span><input data-fk="cap" value="${esc(g.cap||'')}" aria-label="그림 제목" placeholder="그림 제목"></figcaption>
+const b2url=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+async function ensureCaps(g){if(!g||!g.spec||g.spec.type!=='evidence')return;for(const x of arr(g.spec.items)){if(!x||!x.cap||capCache[x.cap.id])continue;if(x.cap.data){capCache[x.cap.id]=x.cap.data;continue}try{const b=await IDB.op('get',x.cap.id);if(b)capCache[x.cap.id]=await b2url(b)}catch(e){}}}
+async function figPNG(g){await ensureCaps(g);if(g.kind==='photo'){const u=await photoURL(g);if(!u)throw new Error('사진을 찾지 못했어요');const b=await toPNG(u,g.w,g.h,1);return{blob:b,w:g.w,h:g.h}}const r=figSVG(g.spec);return{blob:await toPNG(svgURL(r.svg),r.w,r.h,2),w:r.w,h:r.h}}
+const nz=t=>String(t||'').replace(/\s+/g,'');
+/* 본문 줄과 그림의 순서: 그림의 after(본문 글 일부)가 있는 줄 아래(그 줄의 하위 항목 다음)에, 못 찾으면 목차 끝에 */
+function flowOf(s,items){const lines=String(s.text||'').split('\n').filter(l=>l.trim()),at=new Map(),tail=[],lvl=l=>/^\s*□/.test(l)?0:/^\s*○/.test(l)?1:/^\s*-/.test(l)?2:1;
+ for(const it of items){const a=nz(it.g&&it.g.after);let k=-1;if(a.length>=4){k=lines.findIndex(l=>nz(l).includes(a));if(k<0&&a.length>=10)k=lines.findIndex(l=>nz(l).includes(a.slice(0,10)))}
+  if(k>=0){let e=k;while(e+1<lines.length&&lvl(lines[e+1])>lvl(lines[k]))e++;if(!at.has(e))at.set(e,[]);at.get(e).push(it)}else tail.push(it)}
+ const out=[];lines.forEach((l,i)=>{out.push({line:l});for(const it of at.get(i)||[])out.push({fig:it})});for(const it of tail)out.push({fig:it});return out}
+function figOrder(){const m=new Map();let n=0;for(const s of cur.secs)for(const e of flowOf(s,(s.figs||[]).map((g,j)=>({g,j}))))if(e.fig)m.set(e.fig.g.id,++n);return m}
+const figNo=(s,i)=>figOrder().get(((s.figs||[])[i]||{}).id)||i+1;
+function renderFigs(s,a){const box=a.querySelector('[data-figs]');if(!box)return;const F=s.figs||(s.figs=[]);const ord=figOrder(),FS=[...F].sort((x,y)=>(ord.get(x.id)||0)-(ord.get(y.id)||0));
+ const lines=String(s.text||'').split('\n');FIG_PREVIEW=true;
+ box.innerHTML=FS.map(g=>{const i=F.indexOf(g),ev=g.spec&&g.spec.type==='evidence',hit=nz(g.after).length>=4&&lines.some(l=>nz(l).includes(nz(g.after).slice(0,10)));
+  return`<figure class="fig" data-g="${g.id}"><div class="fimg"><img alt="${esc(g.cap||'그림')}" ${g.kind==='photo'?'data-photo':`src="${esc(svgURL(figSVG(g.spec).svg))}"`}></div>
+  <figcaption><span class="num">&lt;그림 ${ord.get(g.id)||i+1}&gt;</span><input data-fk="cap" value="${esc(g.cap||'')}" aria-label="그림 제목" placeholder="그림 제목"></figcaption>
+  <label class="anc small">넣을 위치 <input data-fk="after" value="${esc(g.after||'')}" placeholder="본문 글 일부를 적으면 그 줄 아래에 들어가요 (비우면 목차 끝)" aria-label="그림 넣을 위치"><span>${hit?'✓ 본문 줄 아래':'목차 끝'}</span></label>
+  ${ev?`<div class="evl"><p class="small">출처 화면(기사 제목·통계표 등)을 캡처해 카드에 넣으세요. 윈도우는 <b>Win+Shift+S</b>로 캡처 → "붙여넣기".</p>${arr(g.spec.items).map((x,k)=>`<div class="evi"><span>${k+1}. ${esc([x.source,x.date].filter(Boolean).join(' · '))} — ${esc(x.label||'')}</span><button data-fa="cappaste" data-k="${k}">${x.cap?'캡처 바꾸기':'붙여넣기'}</button><label class="mini">파일<input type="file" accept="image/*" data-capf="${k}" hidden></label>${x.cap?`<button data-fa="capdel" data-k="${k}">캡처 빼기</button>`:''}</div>`).join('')}</div>`:''}
   <div class="row"><button data-fa="copy" title="한글 문서에 Ctrl+V로 붙여넣기">이미지 복사</button><button data-fa="png">PNG 저장</button>${i?'<button data-fa="up" aria-label="위로">↑</button>':''}${i<F.length-1?'<button data-fa="down" aria-label="아래로">↓</button>':''}<button data-fa="del">지우기</button></div>
-  ${g.kind==='photo'?'':`<div class="row fixrow"><input data-fix placeholder="고칠 내용: 예) 2단계 기간을 5~8월로, 숫자를 3억으로" aria-label="그림 고칠 내용"><button data-fa="fix">AI로 고치기</button></div>`}</figure>`).join('');
- F.forEach(async g=>{if(g.kind!=='photo')return;const im=box.querySelector(`[data-g="${g.id}"] img`);const u=await photoURL(g);if(u)im.src=u;else im.alt='사진을 찾지 못했어요 (다른 기기·브라우저에서는 사진이 보이지 않아요)'})}
+  ${g.kind==='photo'?'':`<div class="row fixrow"><input data-fix placeholder="고칠 내용: 예) 2단계 기간을 5~8월로, 숫자를 3억으로" aria-label="그림 고칠 내용"><button data-fa="fix">AI로 고치기</button></div>`}</figure>`}).join('');
+ FIG_PREVIEW=false;
+ F.forEach(async g=>{const im=box.querySelector(`[data-g="${g.id}"] img`);if(g.kind==='photo'){const u=await photoURL(g);if(u)im.src=u;else im.alt='사진을 찾지 못했어요 (다른 기기·브라우저에서는 사진이 보이지 않아요)';return}
+  if(g.spec&&g.spec.type==='evidence'&&arr(g.spec.items).some(x=>x&&x.cap&&!capCache[x.cap.id])){await ensureCaps(g);FIG_PREVIEW=true;im.src=svgURL(figSVG(g.spec).svg);FIG_PREVIEW=false}})}
+let pendingCap=null;
+async function addCap(s,a,g,k,blob){const st=a.querySelector('[data-fst]'),x=arr(g.spec.items)[k];if(!x)return;try{const b=await shrink(blob,1400),bm=await createImageBitmap(b),id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),url=await b2url(b);
+  if(x.cap)IDB.op('delete',x.cap.id).catch(()=>{});x.cap={id,w:bm.width,h:bm.height};try{await IDB.op('put',b,id)}catch(e){x.cap.data=url}capCache[id]=url;save();renderFigs(s,a);st.textContent='캡처를 넣었어요.'}catch(e){st.textContent='이미지를 넣지 못했어요.'}}
+document.addEventListener('paste',e=>{if(!pendingCap)return;const f=[...(e.clipboardData||{}).items||[]].find(i=>i.type.startsWith('image/'));if(!f)return;e.preventDefault();const p=pendingCap;pendingCap=null;addCap(p.s,p.a,p.g,p.k,f.getAsFile())});
 const FIG_SCHEMA=`{"figures":[ 아래 형식 중 하나씩 ]}
 · 단계 흐름: {"type":"flow","title":"","steps":[{"name":"단계 이름","items":["짧은 설명","…"],"tag":"핵심 수치·결과 한 줄","planned":false}],"banner":"한 줄 핵심 메시지 또는 빈칸"}
 · 기존 vs 개선: {"type":"compare","title":"","before":{"title":"기존 방식","items":["문제",…]},"after":{"title":"우리 해결책","items":["개선",…]}}
@@ -532,6 +583,7 @@ const FIG_SCHEMA=`{"figures":[ 아래 형식 중 하나씩 ]}
 · 원그래프: {"type":"donut","title":"","unit":"만 원","center":"가운데 글","items":[{"label":"","value":숫자}]}
 · 조직도: {"type":"org","title":"","head":{"title":"대표","sub":"회사명 등"},"teams":[{"name":"팀","count":"2명","items":["담당 업무"]}],"partners":[{"title":"외부 협력","text":""}]}
 · 시장 규모 원: {"type":"circles","title":"","levels":[{"name":"TAM","value":"","desc":""},{"name":"SAM",…},{"name":"SOM",…}],"source":""}
+· 출처 카드(보도·통계·실태조사 근거): {"type":"evidence","title":"","items":[{"value":"28만여","unit":"건","label":"무슨 숫자인지","kind":"보도|통계|실태조사|보고서|공고","source":"기관·언론사","date":"2026.1.","doc":"자료·기사 제목(본문에 있을 때만, 없으면 빈칸)"}]}
 · 구성도(열과 상자): {"type":"layers","title":"","columns":[{"title":"","core":false,"boxes":[{"name":"","desc":"","planned":false}]}]}`;
 function figPrompt(s,req,old){return`당신은 정부지원사업 사업계획서에 넣을 도표를 설계하는 전문가입니다. 심사위원이 한눈에 이해하도록 아래 목차 본문을 그림으로 정리하세요. JSON 하나만 출력(설명·코드펜스 없이).
 ${old?`[지금 그림]\n${JSON.stringify(old)}\n[고칠 내용] ${req}\n위 그림을 고친 결과를 {"figures":[그림 1개]}로 출력.`:`[원하는 그림] ${req||'자유: 이 목차에 가장 효과적인 그림 1~2개 (이미 있는 그림과 겹치지 않게)'}`}
@@ -544,6 +596,7 @@ ${FIG_SCHEMA}
 - 단계·열은 3~5개가 보기 좋아요. 표의 행은 8개 이하.
 - 출처가 본문에 있으면 source에 적으세요.
 - title은 그림 아래 붙을 제목(예: "서비스 추진 흐름").
+- 모든 그림에 "after"를 넣으세요: 이 그림이 들어갈 자리 바로 위 본문 줄의 일부(15자 안팎, 본문 글자 그대로 복사). 그 줄 아래에 그림이 들어가요.
 [이번 목차] ${s.title}
 [목차 본문]
 ${String(s.text||'').slice(0,8000)}
@@ -553,17 +606,34 @@ ${profileText()}`}
 async function makeFigs(s,a,req){const st=a.querySelector('[data-fst]');if(!s.text.trim()){st.textContent='먼저 이 목차의 글을 써 주세요. 글 내용으로 그림을 만들어요.';return false}if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return false}
  const btns=[...a.querySelectorAll('[data-act="figai"]')];btns.forEach(b=>b.disabled=true);const pr=prog(st);
  try{const r=parseAI(await askAI(figPrompt(s,req),[],{prog:pr,max:6000}));pr.stop();const L2=arr(r.figures).filter(x=>x&&typeof x==='object').slice(0,3);if(!L2.length)throw{code:'parse'};
-  s.figs=s.figs||[];for(const f of L2)s.figs.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'ai',spec:f,cap:f.title||''});save();renderFigs(s,a);st.textContent=`그림 ${L2.length}개를 넣었어요. 숫자가 맞는지 꼭 확인해 주세요.`;return true}
+  s.figs=s.figs||[];for(const f0 of L2){const{after,...f}=f0;s.figs.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'ai',spec:f,cap:f.title||'',after:after||''})}save();renderFigs(s,a);st.textContent=`그림 ${L2.length}개를 넣었어요. 숫자가 맞는지 꼭 확인해 주세요.`;return true}
+ catch(e){pr.stop();st.textContent=aiErr(e);return false}finally{btns.forEach(b=>b.disabled=false)}}
+function srcPrompt(s){return`당신은 정부지원사업 사업계획서의 근거 자료를 정리하는 전문가입니다. 아래 본문에서 출처가 붙은 수치·사실(언론 보도, 정부·공공 통계, 실태조사, 연구 보고서, 공고)을 모두 찾아 "출처 카드" 그림으로 만드세요. JSON 하나만 출력(설명·코드펜스 없이).
+형식: {"figures":[{"type":"evidence","title":"그림 제목(예: 시장 규모 근거 자료)","after":"이 묶음의 마지막 근거가 있는 본문 줄의 일부(15자 안팎, 본문 글자 그대로)","items":[{"value":"28만여","unit":"건","label":"2025년 전국 법원 경매 진행 건수","kind":"보도|통계|실태조사|보고서|공고 중 하나","source":"한국경제","date":"2026.1.","doc":"자료·기사 제목(본문에 적혀 있을 때만, 아니면 빈칸)"}]}]}
+규칙:
+- 본문에 있는 숫자·출처·날짜만 그대로 쓰세요. 기사 제목·URL을 지어내지 마세요.
+- 본문에서 서로 가까이 나오는 근거끼리 묶어 그림 하나에 2~4개. 근거가 많으면 그림을 여러 개로.
+- label은 25자 안팎으로 무슨 숫자인지 알 수 있게.
+- 출처가 없는 수치는 넣지 마세요. 근거가 하나도 없으면 {"figures":[]}.
+[이번 목차] ${s.title}
+[목차 본문]
+${String(s.text||'').slice(0,9000)}`}
+async function makeSrc(s,a){const st=a.querySelector('[data-fst]');if(!s.text.trim()){st.textContent='먼저 이 목차의 글을 써 주세요.';return false}if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return false}
+ const btns=[...a.querySelectorAll('[data-act="figsrc"],[data-act="figai"]')];btns.forEach(b=>b.disabled=true);const pr=prog(st);
+ try{const r=parseAI(await askAI(srcPrompt(s),[],{prog:pr,max:6000}));pr.stop();const L2=arr(r.figures).filter(x=>x&&arr(x.items).length).map(x=>({...x,type:'evidence'}));
+  if(!L2.length){st.textContent='본문에서 출처가 붙은 근거를 찾지 못했어요.';return true}
+  s.figs=s.figs||[];for(const f of L2){const{after,...spec}=f;s.figs.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'ai',spec,cap:f.title||'근거 자료',after:after||''})}save();renderFigs(s,a);
+  const n=L2.reduce((t,f)=>t+arr(f.items).length,0);st.textContent=`출처 카드 ${L2.length}개(근거 ${n}건)를 만들었어요. 카드마다 출처 화면 캡처를 넣어 주세요.`;return true}
  catch(e){pr.stop();st.textContent=aiErr(e);return false}finally{btns.forEach(b=>b.disabled=false)}}
 async function fixFig(s,a,g,req,el){const st=a.querySelector('[data-fst]');if(!req){st.textContent='고칠 내용을 적어 주세요.';return}if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return}const pr=prog(st);
- try{const r=parseAI(await askAI(figPrompt(s,req,g.spec),[],{prog:pr,max:6000}));pr.stop();const f=arr(r.figures)[0]||(r.type?r:null);if(!f)throw{code:'parse'};g.spec=f;if(f.title)g.cap=f.title;save();renderFigs(s,a);st.textContent='그림을 고쳤어요.'}catch(e){pr.stop();st.textContent=aiErr(e)}}
+ try{const r=parseAI(await askAI(figPrompt(s,req,g.spec),[],{prog:pr,max:6000}));pr.stop();const f0=arr(r.figures)[0]||(r.type?r:null);if(!f0)throw{code:'parse'};const{after,...f}=f0;if(f.type==='evidence'&&g.spec.type==='evidence')arr(f.items).forEach((x,k)=>{const o=arr(g.spec.items)[k];if(x&&o&&o.cap&&!x.cap)x.cap=o.cap});if(after)g.after=after;g.spec=f;if(f.title)g.cap=f.title;save();renderFigs(s,a);st.textContent='그림을 고쳤어요.'}catch(e){pr.stop();st.textContent=aiErr(e)}}
 async function addPhotos(s,a,files){const st=a.querySelector('[data-fst]');s.figs=s.figs||[];let n=0;
  for(const f of files){if(!/^image\//.test(f.type))continue;try{const b=await shrink(f,1600),bm=await createImageBitmap(b),g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'photo',cap:f.name.replace(/\.[^.]+$/,''),w:bm.width,h:bm.height};
   try{await IDB.op('put',b,g.id)}catch(e){g.data='data:image/jpeg;base64,'+await b64(b)}s.figs.push(g);n++}catch(e){}}
  save();renderFigs(s,a);st.textContent=n?`사진 ${n}장을 넣었어요. 그림 제목을 고쳐 주세요.`:'사진(이미지) 파일만 넣을 수 있어요.'}
 
 $('#figAll').onclick=async()=>{const todo=cur.secs.filter(s=>s.text.trim()&&!(s.figs||[]).length);if(!todo.length){$('#wrStatus').textContent='글이 있고 그림이 없는 목차가 없어요.';return}$('#figAll').disabled=true;let i=0;
- for(const s of todo){i++;$('#wrStatus').textContent=`${todo.length}개 중 ${i}번째 목차 그림을 만드는 중: ${s.title}`;const a=$(`.sec[data-id="${s.id}"]`);if(!(await makeFigs(s,a,'')))break}$('#figAll').disabled=false;$('#wrStatus').textContent='그림을 다 만들었어요. 숫자가 맞는지 확인해 주세요.'};
+ for(const s of todo){i++;$('#wrStatus').textContent=`${todo.length}개 중 ${i}번째 목차 그림을 만드는 중: ${s.title}`;const a=$(`.sec[data-id="${s.id}"]`);if(!(await makeFigs(s,a,'')))break;if(/보도|통계|조사|보고서|\(\S+,\s*20\d\d/.test(s.text))await makeSrc(s,a)}$('#figAll').disabled=false;$('#wrStatus').textContent='그림을 다 만들었어요. 숫자가 맞는지 확인해 주세요.'};
 $('#autoFig').checked=LS.get('gs_autofig')!=='0';$('#autoFig').onchange=()=>LS.set('gs_autofig',$('#autoFig').checked?'1':'0');
 
 /* ---------- 모의 심사 ---------- */
@@ -603,8 +673,8 @@ $('#expDocx').onclick=async()=>{const m=$('#expMsg');if(!cur.an){m.textContent='
   const P=(t,o={})=>new Paragraph({spacing:{after:120,line:300},...o,children:[new TextRun({text:t,font:F,size:o.size||22,bold:o.bold,color:o.color})]});
   const figP={};let fn=0,ff=0;for(const s of cur.secs)for(const g of(s.figs||[])){fn++;m.textContent=`그림 ${fn}개째를 넣는 중이에요…`;try{const p=await figPNG(g);figP[g.id]={buf:await p.blob.arrayBuffer(),w:p.w,h:p.h}}catch(e){ff++}}
   const ch=[P(cur.an.title||'사업계획서',{size:36,bold:true,alignment:AlignmentType.CENTER}),P(`${profile.name||profile.item||''} · ${new Date().toLocaleDateString('ko-KR')} · AI 초안 (제출 전 검토 필요)`,{size:18,color:'666666',alignment:AlignmentType.CENTER})];
-  cur.secs.forEach((s,i)=>{ch.push(new Paragraph({heading:HeadingLevel.HEADING_2,spacing:{before:360,after:160},children:[new TextRun({text:`${i+1}. ${s.title}`,font:F,size:28,bold:true})]}));for(const line of String(s.text||'(작성 전)').split('\n')){if(!line.trim())continue;const ind=/^\s*-/.test(line)?720:/^\s*○/.test(line)?360:0;ch.push(new Paragraph({indent:{left:ind},spacing:{after:80,line:300},children:[new TextRun({text:line.trim(),font:F,size:22,color:/\[[^\]]+\]/.test(line)?'C4282B':undefined})]}))}
-   (s.figs||[]).forEach((g,j)=>{const p=figP[g.id];if(!p)return;const w=Math.min(600,p.w),h=Math.round(p.h*w/p.w);ch.push(new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:200,after:60},keepNext:true,children:[new ImageRun({data:p.buf,transformation:{width:w,height:h}})]}));ch.push(new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:200},children:[new TextRun({text:`<그림 ${figNo(s,j)}> ${g.cap||''}`,font:F,size:20,bold:true})]}))})});
+  cur.secs.forEach((s,i)=>{ch.push(new Paragraph({heading:HeadingLevel.HEADING_2,spacing:{before:360,after:160},children:[new TextRun({text:`${i+1}. ${s.title}`,font:F,size:28,bold:true})]}));if(!String(s.text||'').trim())ch.push(P('(작성 전)'));for(const ent of flowOf(s,(s.figs||[]).map((g,j)=>({g,j})))){if(ent.line!=null){const line=ent.line;const ind=/^\s*-/.test(line)?720:/^\s*○/.test(line)?360:0;ch.push(new Paragraph({indent:{left:ind},spacing:{after:80,line:300},children:[new TextRun({text:line.trim(),font:F,size:22,color:/\[[^\]]+\]/.test(line)?'C4282B':undefined})]}));continue}
+   const{g,j}=ent.fig;{const p=figP[g.id];if(!p)continue;const w=Math.min(600,p.w),h=Math.round(p.h*w/p.w);ch.push(new Paragraph({alignment:AlignmentType.CENTER,spacing:{before:200,after:60},keepNext:true,children:[new ImageRun({data:p.buf,transformation:{width:w,height:h}})]}));ch.push(new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:200},children:[new TextRun({text:`<그림 ${figNo(s,j)}> ${g.cap||''}`,font:F,size:20,bold:true})]}))}}});
   ch.push(new Paragraph({pageBreakBefore:true,children:[new TextRun({text:'참고 · 자격 진단과 제출서류',font:F,size:28,bold:true})]}));
   for(const x of[...(cur.an.eligibility||[]),...(cur.an.exclusions||[])])ch.push(P(`[${(CH[x.status]||CH.check)[1]}] ${x.item} — ${x.reason||''}`));
   ch.push(P(' '));for(const[i,d]of(cur.an.documents||[]).entries())ch.push(P(`${cur.docs[i]?'☑':'☐'} ${d.name}${d.note?' — '+d.note:''}`));
@@ -624,7 +694,7 @@ ${profileText()}`,[],{prog:pr,max:4000});pr.stop();const r=parseAI(txt);for(cons
 
 /* ---------- 한글(HWP) 변환기: 브라우저 안에서 도는 파이썬(Pyodide) + python-hwpx ---------- */
 const PYO='https://cdn.jsdelivr.net/pyodide/v0.28.3/full/',HWPX_WHL='https://files.pythonhosted.org/packages/4f/0c/fbfc91f5f764321661a5d20ed4e2bb40959672b9cca265305368016113ea/python_hwpx-7.0.3-py3-none-any.whl';
-const GSHWP="import warnings,json\nwarnings.filterwarnings('ignore')\nfrom hwpx import HwpxDocument\ndef conv(src,dst):\n    HwpxDocument.open(src).save(dst)\ndef plain(jpath,dst):\n    J=json.load(open(jpath,encoding='utf-8'));F='맑은 고딕'\n    d=HwpxDocument.new();hdr=d._root.headers[0]\n    def center(p):p.para_pr_id_ref=hdr.ensure_paragraph_format(base_para_pr_id=p.para_pr_id_ref,alignment='CENTER')\n    def para(runs,ctr=False):\n        p=d.add_paragraph('',include_run=False)\n        for t,o in runs:p.add_run(t,font=F,**o)\n        if ctr:center(p)\n        return p\n    para([(J['title'],dict(bold=True,size=16))],True);para([(J['sub'],dict(size=9,color='#666666'))],True)\n    for s in J['secs']:\n        para([(' ',dict(size=11))]);para([(s['title'],dict(bold=True,size=13))])\n        for ln in s['lines']:para([(g['t'],dict(size=11,bold=ln.get('b',False),**({'color':'#C4282B'} if g.get('red') else {}))) for g in ln['segs']])\n        for f in s['figs']:\n            d.add_picture(open(f['path'],'rb').read(),'png',width_mm=160,alignment='CENTER');para([(f['cap'],dict(bold=True,size=10))],True)\n    for x in J.get('tail',[]):para([(x,dict(size=10))])\n    d.save(dst)\n";
+const GSHWP="import warnings,json\nwarnings.filterwarnings('ignore')\nfrom hwpx import HwpxDocument\ndef conv(src,dst):\n    HwpxDocument.open(src).save(dst)\ndef plain(jpath,dst):\n    J=json.load(open(jpath,encoding='utf-8'));F='맑은 고딕'\n    d=HwpxDocument.new();hdr=d._root.headers[0]\n    def center(p):p.para_pr_id_ref=hdr.ensure_paragraph_format(base_para_pr_id=p.para_pr_id_ref,alignment='CENTER')\n    def para(runs,ctr=False):\n        p=d.add_paragraph('',include_run=False)\n        for t,o in runs:p.add_run(t,font=F,**o)\n        if ctr:center(p)\n        return p\n    para([(J['title'],dict(bold=True,size=16))],True);para([(J['sub'],dict(size=9,color='#666666'))],True)\n    for s in J['secs']:\n        para([(' ',dict(size=11))]);para([(s['title'],dict(bold=True,size=13))])\n        for it in s['items']:\n            if 'path' in it:\n                d.add_picture(open(it['path'],'rb').read(),'png',width_mm=160,alignment='CENTER');para([(it['cap'],dict(bold=True,size=10))],True)\n            else:para([(g['t'],dict(size=11,bold=it.get('b',False),**({'color':'#C4282B'} if g.get('red') else {}))) for g in it['segs']])\n    for x in J.get('tail',[]):para([(x,dict(size=10))])\n    d.save(dst)\n";
 let pyP=null;
 function hwpEngine(st){if(pyP)return pyP;pyP=(async()=>{if(st)st.innerHTML='<span class="busy"></span>한글 변환기를 준비하는 중이에요. 처음 한 번만 10~30초 걸려요…';
  if(!window.loadPyodide)await loadJS(PYO+'pyodide.js');const py=await loadPyodide({indexURL:PYO});await py.loadPackage('lxml');
@@ -637,8 +707,9 @@ async function hwpConv(bytes,from,to,st){const py=await hwpEngine(st);if(st)st.i
 const hwpErr=e=>{const m=String(e&&e.message||e||'');return /protect|암호|배포용|distribut/i.test(m)?'암호가 걸렸거나 배포용으로 저장된 한글 파일이라 열 수 없어요.':/fetch|network|Failed to fetch|내려받지/i.test(m)?'한글 변환기를 내려받지 못했어요. 인터넷이나 회사 방화벽을 확인해 주세요.':'한글 파일을 처리하지 못했어요'+(m?': '+m.slice(0,120):'.')};
 $('#expHwp').onclick=async()=>{const m=$('#expMsg');if(!cur.an){m.textContent='먼저 공고문을 분석해 주세요.';return}$('#expHwp').disabled=true;
  try{const py=await hwpEngine(m);const J={title:cur.an.title||'사업계획서',sub:`${profile.name||profile.item||''} · ${new Date().toLocaleDateString('ko-KR')} · AI 초안 (제출 전 검토 필요)`,secs:[],tail:[]};let n=0;
-  for(const[i,s]of cur.secs.entries()){const o={title:`${i+1}. ${s.title}`,lines:[],figs:[]};for(const line of String(s.text||'(작성 전)').split('\n')){if(!line.trim())continue;const L=indentLine(line);o.lines.push({b:/^□/.test(L),segs:splitBlank(L)})}
-   for(const[j,g]of(s.figs||[]).entries()){m.innerHTML=`<span class="busy"></span>그림 ${++n}개째를 준비하는 중이에요…`;try{const p=await figPNG(g),path=`/tmp/fig${n}.png`;py.FS.writeFile(path,new Uint8Array(await p.blob.arrayBuffer()));o.figs.push({path,cap:`<그림 ${figNo(s,j)}> ${g.cap||''}`})}catch(e){}}J.secs.push(o)}
+  for(const[i,s]of cur.secs.entries()){const o={title:`${i+1}. ${s.title}`,items:[]};if(!String(s.text||'').trim())o.items.push({segs:[{t:'(작성 전)'}]});
+   for(const ent of flowOf(s,(s.figs||[]).map((g,j)=>({g,j})))){if(ent.line!=null){const L=indentLine(ent.line);o.items.push({b:/^□/.test(L),segs:splitBlank(L)});continue}
+    const{g,j}=ent.fig;m.innerHTML=`<span class="busy"></span>그림 ${++n}개째를 준비하는 중이에요…`;try{const p=await figPNG(g),path=`/tmp/fig${n}.png`;py.FS.writeFile(path,new Uint8Array(await p.blob.arrayBuffer()));o.items.push({path,cap:`<그림 ${figNo(s,j)}> ${g.cap||''}`})}catch(e){}}J.secs.push(o)}
   J.tail=['','[참고] 자격 진단',...[...(cur.an.eligibility||[]),...(cur.an.exclusions||[])].map(x=>`[${(CH[x.status]||CH.check)[1]}] ${x.item} — ${x.reason||''}`),'','[참고] 제출서류',...(cur.an.documents||[]).map((d,i)=>`${cur.docs[i]?'☑':'☐'} ${d.name}${d.note?' — '+d.note:''}`)];
   py.FS.writeFile('/tmp/plain.json',JSON.stringify(J));m.innerHTML='<span class="busy"></span>한글(.hwp) 파일을 만드는 중이에요…';await tick();try{py.FS.unlink('/tmp/plain.hwp')}catch(e){}py.runPython("gshwp.plain('/tmp/plain.json','/tmp/plain.hwp')");
   const r=await saveFile(`${(cur.an.title||'사업계획서').replace(/[\\/:*?"<>|]/g,'').slice(0,40)}_초안.hwp`,new Blob([py.FS.readFile('/tmp/plain.hwp')],{type:'application/x-hwp'}));
@@ -731,8 +802,8 @@ async function fillDocx(secs,figs,rm){const z=tpl.zip,doc=tpl.docs[0].doc,W=NS.w
  for(const pl of plan(secs,'docx',rm)){const tm=pl.tmpl||globalMark,tPPr=tm&&kids(tm,W,'pPr')[0],tR=tm&&[...tm.getElementsByTagNameNS(W,'r')].find(r=>kids(r,W,'rPr').length),tRPr=tR&&kids(tR,W,'rPr')[0];
   const pPr=(ctr)=>{const p=tPPr?tPPr.cloneNode(true):E('w:pPr');for(const c of[...p.children])if(/^(sectPr|pPrChange|numPr|framePr)$/.test(c.localName))c.remove();if(ctr){for(const c of kids(p,W,'ind'))c.remove();putOrdered(p,E('w:jc',{val:'center'}),PPR_ORDER)}return p};
   const RUN=(text,o={})=>{const rp=tRPr?tRPr.cloneNode(true):E('w:rPr');if(o.b)putOrdered(rp,E('w:b'),RPR_ORDER);if(o.red)putOrdered(rp,E('w:color',{val:'C4282B'}),RPR_ORDER);const t=E('w:t');t.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:space','preserve');t.textContent=text;return E('w:r',{},[rp,t])};
-  const nodes=[];for(const s of pl.secs){for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;const L=indentLine(line),hb=/^□/.test(L);nodes.push(E('w:p',{},[pPr(),...splitBlank(L).map(x=>RUN(x.t,{red:x.red,b:hb}))]))}
-   for(const f of figs.filter(f=>f.s===s)){nodes.push(E('w:p',{},[pPr(1),DRW(f)]));nodes.push(E('w:p',{},[pPr(1),RUN(`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`,{b:1})]))}}
+  const nodes=[];for(const s of pl.secs)for(const ent of flowOf(s,figs.filter(f=>f.s===s))){if(ent.line!=null){const L=indentLine(ent.line),hb=/^□/.test(L);nodes.push(E('w:p',{},[pPr(),...splitBlank(L).map(x=>RUN(x.t,{red:x.red,b:hb}))]));continue}
+   const f=ent.fig;nodes.push(E('w:p',{},[pPr(1),DRW(f)]));nodes.push(E('w:p',{},[pPr(1),RUN(`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`,{b:1})]))}
   nodes.push(E('w:p',{},[pPr()]));
   if(pl.before)for(const n of nodes)pl.before.before(n);else{let at=pl.after;for(const n of nodes){at.after(n);at=n}}
   for(const r of pl.remove)r.remove()}
@@ -766,8 +837,8 @@ async function fillHwpx(secs,figs,rm){const z=tpl.zip,H=XP(await z.file('Content
   const redCP=derived('r',cpId,()=>addProp('charProperties','charPr',cpId,c=>c.setAttribute('textColor','#C4282B'))),ctrPP=derived('c',ppId,()=>addProp('paraProperties','paraPr',ppId,c=>{const a=kids(c,NS.hh,'align')[0];if(a)a.setAttribute('horizontal','CENTER');for(const m of c.getElementsByTagNameNS(NS.hc,'left'))m.setAttribute('value','0');for(const m of c.getElementsByTagNameNS(NS.hc,'intent'))m.setAttribute('value','0')}));
   const P=(pp,runs)=>E(doc,'hp:p',{id:rid(),paraPrIDRef:pp,styleIDRef:stId,pageBreak:'0',columnBreak:'0',merged:'0'},runs);
   const RUN=(cp,text)=>{const t=E(doc,'hp:t');t.textContent=text;return E(doc,'hp:run',{charPrIDRef:cp},[t])};
-  const nodes=[];for(const s of pl.secs){for(const line of String(s.text||'').split('\n')){if(!line.trim())continue;nodes.push(P(ppId,splitBlank(indentLine(line)).map(x=>RUN(x.red?redCP:cpId,x.t))))}
-   for(const f of figs.filter(f=>f.s===s)){nodes.push(P(ctrPP,[E(doc,'hp:run',{charPrIDRef:cpId},[PIC(doc,f),E(doc,'hp:t')])]));nodes.push(P(ctrPP,[RUN(cpId,`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`)]))}}
+  const nodes=[];for(const s of pl.secs)for(const ent of flowOf(s,figs.filter(f=>f.s===s))){if(ent.line!=null){nodes.push(P(ppId,splitBlank(indentLine(ent.line)).map(x=>RUN(x.red?redCP:cpId,x.t))));continue}
+   const f=ent.fig;nodes.push(P(ctrPP,[E(doc,'hp:run',{charPrIDRef:cpId},[PIC(doc,f),E(doc,'hp:t')])]));nodes.push(P(ctrPP,[RUN(cpId,`<그림 ${figNo(s,f.j)}> ${f.g.cap||''}`)]))}
   nodes.push(P(ppId,[RUN(cpId,'')]));
   if(pl.before)for(const n of nodes)pl.before.before(n);else{let at=pl.after;for(const n of nodes){at.after(n);at=n}}
   for(const r of pl.remove)r.remove()}
