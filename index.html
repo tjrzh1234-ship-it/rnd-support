@@ -83,6 +83,7 @@ ul.plain{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .fig .row{margin-top:8px}.fig .row button{min-height:36px;font-size:14px;padding:0 12px}.fixrow input{flex:1;min-width:200px;min-height:36px;font-size:14px}
 .anc{display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--mut)}.anc input{flex:1;min-height:34px;font-size:13px}.anc span{white-space:nowrap;font-size:13px}
 .capask{display:flex;gap:12px;align-items:flex-start;margin:6px 0 10px;padding:10px;border:2px solid var(--seal);border-radius:10px;background:var(--bg)}.capask img{max-width:240px;max-height:150px;border:1px solid var(--line);border-radius:6px;background:#fff}.capask .warn{color:var(--seal);font-weight:700;margin:6px 0}.capask .row{margin-top:6px}.capask p{margin:6px 0}
+.evs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 8px 18px;font-size:13px}.evs a{color:var(--seal);font-weight:700}.evs .t{color:var(--mut)}.evs .ok{color:#2e7d32;font-weight:700}.evs .bad{color:#c55a11;font-weight:700}
 .evl{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}.evl p{margin:4px 0 6px}.evi{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:13.5px}.evi span{flex:1;min-width:200px}.evi button,.evi .mini{min-height:32px;font-size:13px;padding:0 10px;border:1px solid var(--line);border-radius:8px;display:inline-flex;align-items:center;cursor:pointer}
 .figbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.figbar input[type=text]{flex:1;min-width:220px}
 .upbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);cursor:pointer;font-size:15px}.upbtn:hover{border-color:var(--ink)}
@@ -282,7 +283,20 @@ async function askAI(prompt,imgs=[],opt={}){const p=opt.prog||{set(){}};
    if(ev.type==='content_block_delta'&&ev.delta&&typeof ev.delta.text==='string'&&ev.delta.type!=='thinking_delta'){out+=ev.delta.text;p.set(out.length)}else if(ev.type==='error')throw{code:'api',message:ev.error&&ev.error.message}}}}
   catch(e){if(e&&e.code)throw e;throw{code:ac.signal.aborted?'timeout':'network'}}finally{clearTimeout(to)}return out};
  let out=await call(true);if(!out.trim())out=await call(false);if(!out.trim())throw{code:'empty'};return out}
-function aiErr(e){return e&&e.code==='nokey'?'먼저 Claude API 키를 넣어 주세요 (2단계 아래쪽).':e&&e.code==='badkey'?'API 키가 올바르지 않아요. 다시 확인해 주세요.':e&&e.code==='network'?'AI에 연결하지 못했어요. 인터넷이나 회사 방화벽을 확인해 주세요.':e&&e.code==='timeout'?'5분이 지나도 답이 없어 멈췄어요. 다시 시도해 주세요.':e&&e.code==='rate'?'요청이 많아요. 잠시 뒤 다시 눌러 주세요.':e&&e.code==='parse'?'AI 답의 형식이 깨졌어요. 한 번 더 눌러 주세요.':e&&e.code==='empty'?'AI가 빈 답을 보냈어요. 한 번 더 눌러 주세요.':e&&e.code==='not_granted'?'AI 사용이 허용되지 않았어요.':'AI 요청이 실패했어요'+(e&&e.message?': '+String(e.message).slice(0,140):'.')}
+/* 웹 검색(Claude API web_search 도구)으로 출처 원문 찾기 */
+const normU=u=>String(u||'').trim().replace(/^https?:\/\//i,'').replace(/^www\./i,'').replace(/[#].*$/,'').replace(/\/+$/,'').toLowerCase();
+async function askSearch(prompt,opt={}){if(sample&&!keyMode)throw{code:'nosearch'};const key=$('#apiKey').value.trim();if(!key&&!CFG.aiProxy)throw{code:'nokey'};
+ const tools=[{type:'web_search_20250305',name:'web_search',max_uses:opt.uses||8,user_location:{type:'approximate',country:'KR',timezone:'Asia/Seoul'}}];
+ let msgs=[{role:'user',content:prompt}];const found=new Map();let text='';
+ for(let turn=0;turn<4;turn++){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),240000);let res;
+  try{res=await fetch(CFG.aiProxy||'https://api.anthropic.com/v1/messages',{method:'POST',signal:ac.signal,headers:CFG.aiProxy?{'content-type':'application/json'}:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('#apiModel').value,max_tokens:opt.max||8000,tools,messages:msgs})})}
+  catch(e){clearTimeout(to);throw{code:ac.signal.aborted?'timeout':'network'}}clearTimeout(to);
+  if(!res.ok){let j=null;try{j=await res.json()}catch(e){}const m=(j&&j.error&&j.error.message)||'';throw{code:/web.?search/i.test(m)?'nosearch':res.status===401||res.status===403?'badkey':res.status===429||res.status===529?'rate':'api',message:m}}
+  const j=await res.json();let t='';for(const b of j.content||[]){if(b.type==='web_search_tool_result'&&Array.isArray(b.content))for(const r of b.content)if(r&&r.url)found.set(normU(r.url),{url:r.url,title:r.title||'',age:r.page_age||''});
+   if(b.type==='text'){t+=b.text;for(const c of b.citations||[])if(c&&c.url&&!found.has(normU(c.url)))found.set(normU(c.url),{url:c.url,title:c.title||''})}}
+  text+=t;if(opt.prog)opt.prog.set(text.length+found.size*300);if(j.stop_reason==='pause_turn'){msgs=[...msgs,{role:'assistant',content:j.content}];continue}break}
+ return{text,found}}
+function aiErr(e){if(e&&e.code==='nosearch')return'웹 검색을 쓸 수 없어요. Claude 안에서 연 앱은 검색이 안 되니 깃허브 페이지에서 API 키로 써 주세요. (API 키로 쓰는데도 이러면 Claude Console에서 웹 검색이 꺼져 있는지 확인해 주세요)';return e&&e.code==='nokey'?'먼저 Claude API 키를 넣어 주세요 (2단계 아래쪽).':e&&e.code==='badkey'?'API 키가 올바르지 않아요. 다시 확인해 주세요.':e&&e.code==='network'?'AI에 연결하지 못했어요. 인터넷이나 회사 방화벽을 확인해 주세요.':e&&e.code==='timeout'?'5분이 지나도 답이 없어 멈췄어요. 다시 시도해 주세요.':e&&e.code==='rate'?'요청이 많아요. 잠시 뒤 다시 눌러 주세요.':e&&e.code==='parse'?'AI 답의 형식이 깨졌어요. 한 번 더 눌러 주세요.':e&&e.code==='empty'?'AI가 빈 답을 보냈어요. 한 번 더 눌러 주세요.':e&&e.code==='not_granted'?'AI 사용이 허용되지 않았어요.':'AI 요청이 실패했어요'+(e&&e.message?': '+String(e.message).slice(0,140):'.')}
 function parseAI(t){let s=String(t||'').replace(/```(?:json)?/gi,'');const a=s.indexOf('{');if(a<0)throw{code:'parse'};s=s.slice(a);
  const scan=src=>{let o='',st=[],q=false,es=false;for(let i=0;i<src.length;i++){const c=src[i];if(q){o+=c;if(es)es=false;else if(c==='\\')es=true;else if(c==='"')q=false;continue}
    if(c==='/'&&src[i+1]==='/'){while(i<src.length&&src[i]!=='\n')i++;continue}if(c==='"'){q=true;o+=c;continue}if(c==='{'||c==='['){st.push(c);o+=c;continue}
@@ -385,6 +399,7 @@ $('#secView').addEventListener('click',async e=>{const fb=e.target.closest('[dat
   if(k==='cappaste'){const kk=+fb.dataset.k;try{if(navigator.clipboard&&navigator.clipboard.read){const its=await navigator.clipboard.read();for(const it of its){const ty=it.types.find(t=>t.startsWith('image/'));if(ty){await askCap(s,a,g,kk,await it.getType(ty));return}}st.textContent='클립보드에 이미지가 없어요. 먼저 캡처(Win+Shift+S)한 뒤 눌러 주세요.';return}}catch(x){}
    pendingCap={s,a,g,k:kk};st.textContent='이제 Ctrl+V를 눌러 캡처를 붙여 넣으세요. 넣기 전에 미리보기로 확인할 수 있어요.';return}
   if(k==='capok'||k==='capno'){const c=capAsk;capAsk=null;if(c)URL.revokeObjectURL(c.url);if(k==='capok'&&c)await addCap(c.s,c.a,c.g,c.k,c.blob);else{renderFigs(s,a);st.textContent='넣지 않았어요.'}return}
+  if(k==='srcfind'){fb.disabled=true;await findSources(s,a,g);return}
   if(k==='capdel'){const x=arr(g.spec.items)[+fb.dataset.k];if(x&&x.cap){IDB.op('delete',x.cap.id).catch(()=>{});delete x.cap;save();renderFigs(s,a)}return}
   if(k==='fix'){fb.disabled=true;await fixFig(s,a,g,fe.querySelector('[data-fix]').value.trim(),fe);fb.disabled=false;renderSecs();return}
   try{const p=await figPNG(g);if(k==='png'){const r=await saveFile(`그림${figNo(s,i)}_${(g.cap||'그림').replace(/[\\/:*?"<>|]/g,'').slice(0,30)}.png`,p.blob);st.textContent=r==='saved'?'PNG로 저장했어요.':'저장하지 못했어요.'}
@@ -520,7 +535,7 @@ FR.evidence=f=>{const it=arr(f.items).slice(0,4),hasCap=it.some(x=>x&&x.cap),per
  const KC={보도:C.blue,통계:C.navy,실태조사:C.org,보고서:'#7f7f7f',공고:'#548235'};
  for(let r=0;r<it.length;r+=per){const row=it.slice(r,r+per);
   const imgH=hasCap?Math.min(340,Math.max(140,...row.map(x=>x&&x.cap?(cw-28)*x.cap.h/x.cap.w:0))):0;
-  const Ls=row.map(x=>wrap(x.label,19,cw-40)),Ss=row.map(x=>{const k=x.kind||'자료',bw=tw(k,15,1)+20;return wrap([x.source,x.date].filter(Boolean).join(' · '),17,cw-60-bw)}),Ds=row.map(x=>wrap(x.doc?`「${x.doc}」`:'',16,cw-40,0,2));
+  const Ls=row.map(x=>wrap(x.label,19,cw-40)),Ss=row.map(x=>{const k=x.kind||'자료',bw=tw(k,15,1)+20;return wrap([x.source,x.date].filter(Boolean).join(' · '),17,cw-60-bw)}),Ds=row.map(x=>{const d=x.doc||x.urlTitle,dom=x.url?normU(x.url).split('/')[0]:'';return wrap([d?`「${d}」`:'',dom].filter(Boolean).join('\n'),16,cw-40,0,3)});
   const mL=Math.max(...Ls.map(l=>l.length)),mS=Math.max(...Ss.map(l=>l.length),1),mD=Math.max(...Ds.map(l=>l.length));
   const h=(imgH?imgH+28:0)+18+58+mL*27+10+Math.max(26,mS*24)+8+mD*23+18;
   row.forEach((x,i)=>{const cx=FP+i*(cw+gap);s+=R(cx,y,cw,h,{s:C.line,r:10,sw:1.5});let yy=y;
@@ -565,7 +580,7 @@ function renderFigs(s,a){const box=a.querySelector('[data-figs]');if(!box)return
   return`<figure class="fig" data-g="${g.id}"><div class="fimg"><img alt="${esc(g.cap||'그림')}" ${g.kind==='photo'?'data-photo':`src="${esc(svgURL(figSVG(g.spec).svg))}"`}></div>
   <figcaption><span class="num">&lt;그림 ${ord.get(g.id)||i+1}&gt;</span><input data-fk="cap" value="${esc(g.cap||'')}" aria-label="그림 제목" placeholder="그림 제목"></figcaption>
   <label class="anc small">넣을 위치 <input data-fk="after" value="${esc(g.after||'')}" placeholder="본문 글 일부를 적으면 그 줄 아래에 들어가요 (비우면 목차 끝)" aria-label="그림 넣을 위치"><span>${hit?'✓ 본문 줄 아래':'목차 끝'}</span></label>
-  ${ev?`<div class="evl"><p class="small">출처 화면(기사 제목·통계표 등)을 캡처해 카드에 넣으세요. 윈도우는 <b>Win+Shift+S</b>로 캡처 → "붙여넣기".</p>${arr(g.spec.items).map((x,k)=>`<div class="evi"><span>${k+1}. ${esc([x.source,x.date].filter(Boolean).join(' · '))} — ${esc(x.label||'')}</span><button data-fa="cappaste" data-k="${k}">${x.cap?'캡처 바꾸기':'붙여넣기'}</button><label class="mini">파일<input type="file" accept="image/*" data-capf="${k}" hidden></label>${x.cap?`<button data-fa="capdel" data-k="${k}">캡처 빼기</button>`:''}</div>${capAsk&&capAsk.g===g&&capAsk.k===k?`<div class="capask"><img src="${capAsk.url}" alt="붙여 넣을 캡처 미리보기"><div><b>${k+1}번 카드(${esc(x.source||'')})에 이 이미지를 넣을까요?</b>${capAsk.dup?`<p class="warn">⚠ 이미 ${esc(capAsk.dup)}에 넣은 이미지와 같아요. 새로 캡처했는지 확인해 주세요.</p>`:'<p class="small">클립보드에 있던 이미지예요. 출처 화면이 맞는지 확인해 주세요.</p>'}<div class="row"><button class="primary" data-fa="capok">넣기</button><button data-fa="capno">취소</button></div></div></div>`:''}`).join('')}</div>`:''}
+  ${ev?`<div class="evl"><div class="row" style="margin:2px 0 6px"><button data-fa="srcfind">${arr(g.spec.items).some(x=>x&&x.searched)?'출처 원문 다시 찾기':'출처 원문 찾기 (AI 웹 검색)'}</button></div><p class="small">순서: <b>원문 열기</b> → 원문에서 해당 숫자 부분을 <b>Win+Shift+S</b>로 캡처 → 이 화면으로 돌아와 <b>붙여넣기</b> → 미리보기 확인 후 <b>넣기</b></p>${arr(g.spec.items).map((x,k)=>`<div class="evi"><span>${k+1}. ${esc([x.source,x.date].filter(Boolean).join(' · '))} — ${esc(x.label||'')}</span><button data-fa="cappaste" data-k="${k}">${x.cap?'캡처 바꾸기':'붙여넣기'}</button><label class="mini">파일<input type="file" accept="image/*" data-capf="${k}" hidden></label>${x.cap?`<button data-fa="capdel" data-k="${k}">캡처 빼기</button>`:''}</div><div class="evs">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">원문 열기 ↗</a><span class="t">${esc([x.urlTitle,x.publisher,x.pdate].filter(Boolean).join(' · '))}</span>`:''}${x.check==='일치'?'<span class="ok">✓ 수치 확인됨</span>':x.check==='다름'?`<span class="bad">⚠ 원문과 다름${x.found?`: ${esc(x.found)}`:''}</span>`:x.check==='확인필요'?`<span class="bad">수치 직접 확인 필요${x.found?`: ${esc(x.found)}`:''}</span>`:x.check==='못찾음'?'<span class="bad">원문을 못 찾았어요</span>':''}${x.url?'':`<a href="https://www.google.com/search?q=${encodeURIComponent([x.source,x.label,(x.value||'')+(x.unit||'')].filter(Boolean).join(' '))}" target="_blank" rel="noopener">검색해 보기 ↗</a>`}</div>${capAsk&&capAsk.g===g&&capAsk.k===k?`<div class="capask"><img src="${capAsk.url}" alt="붙여 넣을 캡처 미리보기"><div><b>${k+1}번 카드(${esc(x.source||'')})에 이 이미지를 넣을까요?</b>${capAsk.dup?`<p class="warn">⚠ 이미 ${esc(capAsk.dup)}에 넣은 이미지와 같아요. 새로 캡처했는지 확인해 주세요.</p>`:'<p class="small">클립보드에 있던 이미지예요. 출처 화면이 맞는지 확인해 주세요.</p>'}<div class="row"><button class="primary" data-fa="capok">넣기</button><button data-fa="capno">취소</button></div></div></div>`:''}`).join('')}</div>`:''}
   <div class="row"><button data-fa="copy" title="한글 문서에 Ctrl+V로 붙여넣기">이미지 복사</button><button data-fa="png">PNG 저장</button>${i?'<button data-fa="up" aria-label="위로">↑</button>':''}${i<F.length-1?'<button data-fa="down" aria-label="아래로">↓</button>':''}<button data-fa="del">지우기</button></div>
   ${g.kind==='photo'?'':`<div class="row fixrow"><input data-fix placeholder="고칠 내용: 예) 2단계 기간을 5~8월로, 숫자를 3억으로" aria-label="그림 고칠 내용"><button data-fa="fix">AI로 고치기</button></div>`}</figure>`}).join('');
  FIG_PREVIEW=false;
@@ -629,10 +644,27 @@ async function makeSrc(s,a){const st=a.querySelector('[data-fst]');if(!s.text.tr
  try{const r=parseAI(await askAI(srcPrompt(s),[],{prog:pr,max:6000}));pr.stop();const L2=arr(r.figures).filter(x=>x&&arr(x.items).length).map(x=>({...x,type:'evidence'}));
   if(!L2.length){st.textContent='본문에서 출처가 붙은 근거를 찾지 못했어요.';return true}
   s.figs=s.figs||[];for(const f of L2){const{after,...spec}=f;s.figs.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'ai',spec,cap:f.title||'근거 자료',after:after||''})}save();renderFigs(s,a);
-  const n=L2.reduce((t,f)=>t+arr(f.items).length,0);st.textContent=`출처 카드 ${L2.length}개(근거 ${n}건)를 만들었어요. 카드마다 출처 화면 캡처를 넣어 주세요.`;return true}
+  const n=L2.reduce((t,f)=>t+arr(f.items).length,0);st.textContent=`출처 카드 ${L2.length}개(근거 ${n}건)를 만들었어요.`;
+  if(keyMode||CFG.aiProxy){const news=s.figs.slice(-L2.length);for(const g of news)await findSources(s,a,g)}return true}
  catch(e){pr.stop();st.textContent=aiErr(e);return false}finally{btns.forEach(b=>b.disabled=false)}}
+function findPrompt(items){return`아래 사업계획서 근거 자료마다 웹에서 원문(언론사 원문 기사, 정부·기관 보도자료, 통계 원문 페이지, 보고서)을 찾아 주세요. 가능하면 1차 출처를 우선하세요(예: 통계는 발표 기관 페이지, 보도자료는 부처 누리집).
+찾은 원문에서 숫자가 아래 내용과 맞는지 확인하세요.
+[근거 목록]
+${items.map((x,i)=>`${i}. ${x.label||''}: ${x.value||''}${x.unit||''} / 출처 ${x.source||'?'} ${x.date||''}${x.doc?` / 자료명 ${x.doc}`:''}`).join('\n')}
+검색을 마친 뒤 마지막에 JSON 하나만 출력하세요(설명 없이):
+{"items":[{"i":0,"url":"원문 주소(검색 결과에서 실제로 본 주소만)","title":"원문 제목","publisher":"발행 기관·언론사","date":"원문 날짜","check":"일치|다름|못찾음","found":"원문에 적힌 해당 수치(60자 이내, 다를 때 꼭)"}]}
+규칙: 주소를 지어내지 마세요. 원문을 못 찾으면 url은 빈칸, check는 "못찾음".`}
+async function findSources(s,a,g){const st=a.querySelector('[data-fst]'),items=arr(g.spec.items);if(!items.length)return;const pr=prog(st);st.innerHTML='<span class="busy"></span>AI가 웹에서 출처 원문을 찾는 중이에요 (1~2분)…';
+ try{const r=await askSearch(findPrompt(items),{uses:Math.min(12,items.length*3),prog:pr});pr.stop();const k=r.text.lastIndexOf('{"items"');const j=parseAI(k>=0?r.text.slice(k):r.text);let ok=0,bad=0,none=0;
+  for(const it of arr(j.items)){const x=items[+it.i];if(!x)continue;const hit=it.url&&r.found.get(normU(it.url));x.searched=true;
+   if(hit){x.url=hit.url;x.urlTitle=it.title||hit.title||'';x.publisher=it.publisher||'';x.pdate=it.date||hit.age||'';x.check=it.check==='다름'?'다름':it.check==='일치'?'일치':'확인필요';x.found=it.found||''}
+   else{delete x.url;x.check='못찾음';x.found=''}
+   if(x.check==='일치')ok++;else if(x.check==='못찾음')none++;else bad++}
+  for(const x of items)if(!x.searched){x.searched=true;x.check='못찾음'}
+  save();renderFigs(s,a);st.textContent=`원문을 찾았어요: 숫자 확인 ${ok}건${bad?`, 다르거나 확인 필요 ${bad}건`:''}${none?`, 못 찾음 ${none}건`:''}. "원문 열기"로 확인하고 캡처해 넣으세요.`}
+ catch(e){pr.stop();st.textContent=aiErr(e)}}
 async function fixFig(s,a,g,req,el){const st=a.querySelector('[data-fst]');if(!req){st.textContent='고칠 내용을 적어 주세요.';return}if(!sample&&!keyMode){st.textContent='AI 연결을 확인하는 중이에요.';return}const pr=prog(st);
- try{const r=parseAI(await askAI(figPrompt(s,req,g.spec),[],{prog:pr,max:6000}));pr.stop();const f0=arr(r.figures)[0]||(r.type?r:null);if(!f0)throw{code:'parse'};const{after,...f}=f0;if(f.type==='evidence'&&g.spec.type==='evidence')arr(f.items).forEach((x,k)=>{const o=arr(g.spec.items)[k];if(x&&o&&o.cap&&!x.cap)x.cap=o.cap});if(after)g.after=after;g.spec=f;if(f.title)g.cap=f.title;save();renderFigs(s,a);st.textContent='그림을 고쳤어요.'}catch(e){pr.stop();st.textContent=aiErr(e)}}
+ try{const r=parseAI(await askAI(figPrompt(s,req,g.spec),[],{prog:pr,max:6000}));pr.stop();const f0=arr(r.figures)[0]||(r.type?r:null);if(!f0)throw{code:'parse'};const{after,...f}=f0;if(f.type==='evidence'&&g.spec.type==='evidence')arr(f.items).forEach((x,k)=>{const o=arr(g.spec.items)[k];if(x&&o)for(const q of['cap','url','urlTitle','publisher','pdate','check','found','searched'])if(o[q]!=null&&x[q]==null)x[q]=o[q]});if(after)g.after=after;g.spec=f;if(f.title)g.cap=f.title;save();renderFigs(s,a);st.textContent='그림을 고쳤어요.'}catch(e){pr.stop();st.textContent=aiErr(e)}}
 async function addPhotos(s,a,files){const st=a.querySelector('[data-fst]');s.figs=s.figs||[];let n=0;
  for(const f of files){if(!/^image\//.test(f.type))continue;try{const b=await shrink(f,1600),bm=await createImageBitmap(b),g={id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),kind:'photo',cap:f.name.replace(/\.[^.]+$/,''),w:bm.width,h:bm.height};
   try{await IDB.op('put',b,g.id)}catch(e){g.data='data:image/jpeg;base64,'+await b64(b)}s.figs.push(g);n++}catch(e){}}
